@@ -3,7 +3,7 @@
 // Autopilot makes the day's videos from your idea bank: script (with your AI key, or a
 // template to fill), voices, build, export. Scheduled videos are published by YouTube itself.
 import { $, $$, esc, toast, modal, fmtBytes, fmtTime, localDate, localDT, parseLocalDT, uid, confirmBox } from '../util.js';
-import { S, save, byId, channelOf, newVideo, STAGES, STAGE_LABEL } from '../store.js';
+import { S, save, remove, byId, channelOf, newVideo, STAGES, STAGE_LABEL } from '../store.js';
 import { blobGet, blobSet, blobDel } from '../db.js';
 import { signIn, tokenFor, uploadVideo, setThumbnail, addToPlaylist, uploadCaptions } from '../youtube.js';
 import { exportVideo, srt, captionItemsOf } from '../export.js';
@@ -28,12 +28,18 @@ let tab = 'board', weekOff = 0;
 export async function render(main, arg) {
   if (['board', 'cal', 'up', 'posts', 'log'].includes(arg)) tab = arg;
   main.innerHTML = `<div class="view-head"><div><h1>Queue</h1><p class="dim">Plan, schedule and upload for every brand. Nothing goes to YouTube until you press Upload.</p></div><span class="sp"></span>
-    <button id="auto" class="pri" title="Make today's videos from your best ideas">Autopilot: today</button><button id="week">Plan the week</button><button id="nv">New video</button></div>
+    <button id="auto" class="pri" title="Make today's videos from your best ideas">Autopilot: today</button><button id="week">Plan the week</button>${S.videos.some((v) => v.planBatch && v.planBatch === S.settings.lastPlan && !v.scenes.some((x) => x.vo?.trim())) ? '<button id="unplan" class="ghost" title="Remove the videos the last Plan the week made that you have not written yet">Undo plan</button>' : ''}<button id="nv">New video</button></div>
     <div class="tabs" id="qt">${[['board', 'Board'], ['cal', 'Calendar'], ['up', 'Ready to upload'], ['posts', 'Other accounts'], ['log', 'Upload log']].map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="qb"></div>`;
   $$('#qt button').forEach((b) => (b.onclick = () => { tab = b.dataset.t; render(main); }));
   $('#nv').onclick = async () => { const v = newVideo({ stage: 'idea' }); await save('videos', v); go('writer', v.id); };
   $('#auto').onclick = () => autopilot(main);
   $('#week').onclick = () => planWeek(main);
+  $('#unplan') && ($('#unplan').onclick = async () => {
+    const list = S.videos.filter((v) => v.planBatch === S.settings.lastPlan && !v.scenes.some((x) => x.vo?.trim()));
+    if (!(await confirmBox(`Remove ${list.length} planned video${list.length > 1 ? 's' : ''}?`, 'These are the videos the last Plan the week made that have no words yet. Their ideas go back to the idea bank. Videos you started writing stay.', 'Remove', true))) return;
+    for (const v of list) { for (const i of S.ideas.filter((x) => x.used === v.id)) { i.used = null; await save('ideas', i); } await remove('videos', v.id); }
+    toast(`${list.length} planned videos removed`); render(main);
+  });
   const body = $('#qb');
   if (tab === 'board') board(body); if (tab === 'cal') calendar(body, main); if (tab === 'up') uploads(body, main); if (tab === 'posts') posts(body, main); if (tab === 'log') log(body);
 }
@@ -224,8 +230,9 @@ async function planWeek(main) {
   const body = `<p>Each free posting time in the next 7 days gets the best unused idea for that brand, with its script template ready for your words. Nothing is written, voiced, uploaded or posted.</p>
     <div class="scroll" style="max-height:50vh"><table><tbody>${plan.map(({ ch, fmt, slot, idea }) => `<tr><td>${slot.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</td><td>${esc(ch.name)}</td><td>${fmt === 'long' ? 'Long' : 'Short'}</td><td>${esc(idea.idea)}</td></tr>`).join('')}</tbody></table></div>`;
   if (!(await confirmBox(`Plan ${plan.length} video${plan.length > 1 ? 's' : ''} this week?`, body, 'Plan them'))) return;
+  const batch = uid('plan_'); S.settings.lastPlan = batch; const { saveSettings } = await import('../store.js'); await saveSettings();
   for (const { ch, fmt, slot, idea } of plan) {
-    const v = newVideo({ channelId: ch.id, format: fmt, title: idea.idea, keyword: idea.keyword || '', angle: idea.angle || '', stage: 'script', publishAt: localDT(slot) });
+    const v = newVideo({ channelId: ch.id, format: fmt, title: idea.idea, keyword: idea.keyword || '', angle: idea.angle || '', stage: 'script', publishAt: localDT(slot), planBatch: batch });
     v.scenes = SCRIPT_TEMPLATES[tplKey(ch, fmt)].map(([n, d, vis]) => ({ id: uid('s_'), vo: '', placeholder: `${n}: ${d}`, visual: vis, sfx: 'none' }));
     idea.used = v.id; await save('ideas', idea); await save('videos', v);
   }
