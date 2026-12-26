@@ -16,18 +16,18 @@ export const COUNTRIES = [['US', 'United States'], ['GB', 'United Kingdom'], ['P
 
 // A niche's words pick sensible YouTube categories and subreddits. Both can be changed on the page.
 const NICHE_MAP = [
-  [/map|geograph|country|countries|border|history|atlas/i, { cat: '27', subs: ['MapPorn', 'geography', 'history'] }],
-  [/business|money|finance|dollar|brand|startup|company|econom/i, { cat: '25', subs: ['Entrepreneur', 'business', 'economy'] }],
-  [/news|dawn|current affairs|css|pms|politic|pakistan/i, { cat: '25', subs: ['worldnews', 'pakistan', 'geopolitics'] }],
-  [/english|grammar|language|learn|study|exam/i, { cat: '27', subs: ['EnglishLearning', 'languagelearning', 'GetStudying'] }],
-  [/3d|animation|blender|tower|game|gaming/i, { cat: '20', subs: ['blender', 'gaming', 'oddlysatisfying'] }],
-  [/tech|ai|software|phone|gadget/i, { cat: '28', subs: ['technology', 'artificial', 'gadgets'] }],
-  [/beauty|skin|makeup|lifestyle|fashion/i, { cat: '26', subs: ['SkincareAddiction', 'MakeupAddiction', 'femalefashionadvice'] }],
-  [/fitness|gym|workout|health/i, { cat: '17', subs: ['Fitness', 'loseit', 'bodyweightfitness'] }],
+  [/map|geograph|country|countries|border|history|atlas/i, { cat: '27', subs: ['MapPorn', 'geography', 'history'], news: 'border territory map' }],
+  [/business|money|finance|dollar|brand|startup|company|econom/i, { cat: '25', subs: ['Entrepreneur', 'business', 'economy'], news: 'company business brand' }],
+  [/news|dawn|current affairs|css|pms|politic|pakistan/i, { cat: '25', subs: ['worldnews', 'pakistan', 'geopolitics'], news: 'pakistan' }],
+  [/english|grammar|language|learn|study|exam/i, { cat: '27', subs: ['EnglishLearning', 'languagelearning', 'GetStudying'], news: 'education exam' }],
+  [/3d|animation|blender|tower|game|gaming/i, { cat: '20', subs: ['blender', 'gaming', 'oddlysatisfying'], news: 'skyscraper tower engineering' }],
+  [/tech|ai|software|phone|gadget/i, { cat: '28', subs: ['technology', 'artificial', 'gadgets'], news: 'technology' }],
+  [/beauty|skin|makeup|lifestyle|fashion/i, { cat: '26', subs: ['SkincareAddiction', 'MakeupAddiction', 'femalefashionadvice'], news: 'skincare beauty' }],
+  [/fitness|gym|workout|health/i, { cat: '17', subs: ['Fitness', 'loseit', 'bodyweightfitness'], news: 'fitness' }],
 ];
 export function nichePreset(text = '') {
   const hit = NICHE_MAP.find(([re]) => re.test(text));
-  return hit ? hit[1] : { cat: '', subs: ['popular'] };
+  return hit ? hit[1] : { cat: '', subs: ['popular'], news: '' };
 }
 
 export async function ytPopular(region, cat) {
@@ -117,4 +117,24 @@ export function hotWords(items, n = 12) {
     for (const w of words) if (w.length > 2 && !STOP.has(w) && !/^\d+$/.test(w)) count.set(w, (count.get(w) || 0) + 1);
   }
   return [...count].filter(([, c]) => c > 1).sort((a, b) => b[1] - a[1]).slice(0, n).map(([w]) => w);
+}
+
+// News from the last 24 hours on a topic, from GDELT (a free, open news index; no key).
+export async function newsNow(topic, geo) {
+  const words = String(topic || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w) && !/^(explainers?|videos?|animated|daily|students|stories|style|recap|highlights)$/.test(w)).slice(0, 3);
+  if (!words.length) throw new Error('Type a topic to see the news on it from the last 24 hours.');
+  const country = (COUNTRIES.find(([k]) => k === geo)?.[1] || '').toLowerCase().replace(/[^a-z]/g, '');
+  const q = (cty) => `(${words.join(' OR ')}) sourcelang:english${cty ? ' sourcecountry:' + cty : ''}`;
+  return cached(`news:${geo}:${words.join(' ')}`, async () => {
+    for (const cty of [country, '']) {
+      const r = await fetch(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(q(cty))}&mode=artlist&maxrecords=60&format=json&sort=hybridrel&timespan=24h`).catch(() => null);
+      if (!r?.ok) continue;
+      const j = await r.json().catch(() => ({}));
+      const seen = new Set();
+      const list = (j.articles || []).filter((a) => SAFE(a.title) && /^https?:/.test(a.url) && !seen.has(a.title.toLowerCase()) && seen.add(a.title.toLowerCase()))
+        .map((a) => ({ src: 'news', title: a.title, by: a.domain, url: a.url, thumb: /^https:/.test(a.socialimage || '') ? a.socialimage : '', when: a.seendate ? a.seendate.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/, '$1-$2-$3T$4:$5:$6Z') : '' }));
+      if (list.length) return list.slice(0, 40);
+    }
+    throw new Error('The news index did not answer this time. Try again in a minute, or open Google News for this topic.');
+  }, 20);
 }

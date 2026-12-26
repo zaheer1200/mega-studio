@@ -2,7 +2,7 @@
 import { $, $$, esc, toast, uid } from '../util.js';
 import { S, save, newVideo, saveSettings } from '../store.js';
 import { hasKey, CATEGORIES, signInRedirect } from '../youtube.js';
-import { COUNTRIES, nichePreset, ytPopular, ytRisers, wikiTop, redditHot, hnTop, searchesNow, LINKS, hotWords } from '../trends.js';
+import { COUNTRIES, nichePreset, ytPopular, ytRisers, wikiTop, redditHot, hnTop, searchesNow, newsNow, LINKS, hotWords } from '../trends.js';
 import { go } from '../app.js';
 
 const SOURCES = [
@@ -10,6 +10,7 @@ const SOURCES = [
   ['shorts', 'Shorts', 'Fastest Shorts in the most-popular list'],
   ['rising', 'Rising in niche', 'Videos from the last 7 days beating their channel average'],
   ['search', 'Searches now', 'What people type about this topic today'],
+  ['news', 'News', 'News on this topic from the last 24 hours'],
   ['reddit', 'Reddit', 'Hot posts in your niche communities'],
   ['wiki', 'Wikipedia', 'Most-read pages worldwide yesterday'],
   ['hn', 'Tech news', 'Hacker News front page'],
@@ -59,6 +60,7 @@ export async function render(main) {
       shorts: () => ytPopular(st.geo, st.cat).then((l) => l.filter((v) => v.short).sort((a, b) => b.perDay - a.perDay)),
       rising: () => ytRisers(st.topic || brand?.niche?.split(/[,.;]/)[0] || brand?.name || '', st.geo),
       search: () => searchesNow(st.topic || brand?.niche?.split(/[,.;]/)[0] || ''),
+      news: () => newsNow(st.topic || preset.news || brand?.niche?.split(/[,.;]/)[0] || '', st.geo),
       reddit: () => redditHot(st.subs.split(/[\s,]+/).map((s) => s.replace(/^r\//, ''))),
       wiki: () => wikiTop('en'),
       hn: () => hnTop(),
