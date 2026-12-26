@@ -105,6 +105,7 @@ Brands without a YouTube channel (like an Instagram page) are supported: untick 
 - **Beauty and skincare brands**: Add brand > Beauty and skincare (UGC) starts with 12 short-video ideas. The Writer flags medical or absolute claims ("cures", "clinically proven") and reminds you to disclose paid or gifted products.
 - **Second voice**: B lines use a voice with the same accent and gender as the brand voice (Adam with Michael, Heart with Bella, Emma with Isabella).
 - **Find shortcuts**: Find also runs Plan the week, Answer comments, Free up space, Turn on sync and Connect an AI tool.
+- **Add to my calendar**: Queue > Calendar saves the next 30 days of planned videos and posts as a calendar file, with a reminder 30 minutes before each. Open it on your phone or import it into Google Calendar.
 - **Look**: pick the accent colour in Settings.
 - **Find anything**: Ctrl+K or / on a computer, Find in the phone's More sheet.
 - **Editable posts after scheduling**: Queue > Other accounts. Edit the caption, time or file, approve, hold or cancel any post until it goes out.

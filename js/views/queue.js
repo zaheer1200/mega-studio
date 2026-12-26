@@ -53,11 +53,29 @@ function board(el) {
   el.innerHTML = `<div class="kanban">${STAGES.map((s) => { const vs = S.videos.filter((v) => v.stage === s).sort((a, b) => (a.publishAt || '9').localeCompare(b.publishAt || '9')); return `<div class="col"><div class="row"><b>${STAGE_LABEL[s]}</b><span class="sp"></span><span class="pill">${vs.length}</span></div>${vs.map(vcard).join('')}</div>`; }).join('')}</div>`;
   el.onclick = (e) => { const c = e.target.closest('[data-v]'); if (c) go('writer', c.dataset.v); };
 }
+// Planned videos and posts for the next 30 days as an .ics file (opens in Google Calendar, Apple or Outlook).
+export function icsText(now = Date.now()) {
+  const end = now + 30 * 864e5, stamp = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const fold = (s) => String(s).replace(/[\\;,]/g, (c) => '\\' + c).replace(/\r?\n/g, '\\n');
+  const ev = [];
+  for (const v of S.videos) { const t = v.publishAt ? parseLocalDT(v.publishAt)?.getTime() : 0; if (!t || t < now - 864e5 || t > end || v.stage === 'published') continue;
+    ev.push([`v-${v.id}`, t, `${channelOf(v)?.name || 'Video'}: ${v.title || 'Untitled'} (${v.format === 'long' ? 'long video' : 'Short'})`, `Stage: ${STAGE_LABEL[v.stage] || v.stage}. Open Mega Studio to finish and upload.`]); }
+  for (const { v, p, acc } of allPosts()) { const t = p.at ? (parseLocalDT(p.at) || new Date(p.at)).getTime() : 0; if (!t || t < now - 864e5 || t > end || !isOpen(p)) continue;
+    ev.push([`p-${p.id}`, t, `${acc?.name || PLATFORMS[acc?.platform]?.name || 'Post'}: ${(p.caption || v.title || 'post').split('\n')[0].slice(0, 60)}`, 'Planned post in Mega Studio.']); }
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mega Studio//EN', 'CALSCALE:GREGORIAN',
+    ...ev.flatMap(([id, t, sum, desc]) => ['BEGIN:VEVENT', `UID:${id}@mega-studio`, `DTSTAMP:${stamp(now)}`, `DTSTART:${stamp(t)}`, `DTEND:${stamp(t + 15 * 6e4)}`, `SUMMARY:${fold(sum)}`, `DESCRIPTION:${fold(desc)}`, 'BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', `DESCRIPTION:${fold(sum)}`, 'END:VALARM', 'END:VEVENT']),
+    'END:VCALENDAR'].join('\r\n') + '\r\n';
+}
+async function icsExport() {
+  const t = icsText(); const n = (t.match(/BEGIN:VEVENT/g) || []).length;
+  if (!n) return toast('Nothing planned in the next 30 days yet');
+  const { download } = await import('../util.js'); await download(new Blob([t], { type: 'text/calendar' }), 'mega-studio-plan.ics'); toast(`${n} planned item${n > 1 ? 's' : ''} saved as a calendar file`);
+}
 function calendar(el, main) {
   const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - ((start.getDay() + 6) % 7) + weekOff * 7);
   const days = [...Array(7)].map((_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
   const today = localDate();
-  el.innerHTML = `<div class="row" style="margin-bottom:8px"><button id="pw">◀ Week</button><button id="tw">This week</button><button id="nw">Week ▶</button><span class="dim">${days[0].toLocaleDateString()} to ${days[6].toLocaleDateString()}</span></div>
+  el.innerHTML = `<div class="row" style="margin-bottom:8px"><button id="pw">◀ Week</button><button id="tw">This week</button><button id="nw">Week ▶</button><span class="dim">${days[0].toLocaleDateString()} to ${days[6].toLocaleDateString()}</span><span class="sp"></span><button id="ics" class="ghost" title="Download the next 30 days of planned videos and posts as a calendar file for Google Calendar or your phone">Add to my calendar</button></div>
   <div class="cal">${days.filter((d) => innerWidth > 620 || !days.some((x) => localDate(x) === today) || localDate(d) >= today).map((d) => {
     const ds = localDate(d); const items = [];
     for (const ch of S.channels.filter((c) => c.status !== 'paused')) for (const fmt of ['long', 'short']) for (const s of slotsOn(ch, d, fmt)) {
@@ -70,6 +88,7 @@ function calendar(el, main) {
     return `<div class="day ${ds === today ? 'today' : ''}"><b>${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</b>${items.map((i) => i.html).join('')}</div>`;
   }).join('')}</div><p class="dim">Tap a free slot to put a video there. Posting times come from each brand's settings in Brands.</p>`;
   $('#pw').onclick = () => { weekOff--; render(main); }; $('#nw').onclick = () => { weekOff++; render(main); }; $('#tw').onclick = () => { weekOff = 0; render(main); };
+  $('#ics').onclick = () => icsExport();
   el.onclick = async (e) => {
     const v = e.target.closest('[data-v]'); if (v) return go('writer', v.dataset.v);
     const f = e.target.closest('[data-free]'); if (!f) return;
