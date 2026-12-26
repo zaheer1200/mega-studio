@@ -90,6 +90,9 @@ Brands without a YouTube channel (like an Instagram page) are supported: untick 
 - **AI & add-ons**: connect Claude, Gemini, OpenAI, Groq, OpenRouter, Mistral, DeepSeek, Together, xAI, Ollama or LM Studio on your computer, or any OpenAI-compatible service, with your own key. The first one writes; if it fails, the next takes over. Ask AI gives hooks, titles, scripts, captions, replies and Urdu translations with your brand's rules included.
 - **Automations**: webhooks to Zapier, Make, n8n, Pipedream or IFTTT when a video is exported, a post is approved, shared or goes live, or an idea is saved. Only titles, times, captions and status are sent.
 - **Sync phone and computer**: Settings > Sync. A hidden file in your own Google Drive (app data folder, only this app can open it) keeps brands, accounts, ideas, scripts, plans and projects the same on every device. Video files, voices and pictures stay on each device; keys and sign-ins never sync. Needs the Google Drive API turned on in your Google Cloud project. The first sync on a new device matches repeated starter brands and ideas by name instead of doubling them, after saving a copy of that device's data.
+- **News in Trends**: the last 24 hours of English news on your topic, from the free GDELT index. If it is slow, a Google News link opens the same topic.
+- **Use top idea**: on Home, every free posting time today has a button that turns the brand's best unused idea (priority first, then demand score) into a video planned for that time.
+- **Analytics notes**: Pull from YouTube now also shows where viewers are, how they find the videos (Shorts feed, search, suggested and more) and up to three plain notes for the next video.
 - **Look**: pick the accent colour in Settings.
 - **Find anything**: Ctrl+K or / on a computer, Find in the phone's More sheet.
 - **Editable posts after scheduling**: Queue > Other accounts. Edit the caption, time or file, approve, hold or cancel any post until it goes out.
