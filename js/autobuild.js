@@ -13,7 +13,7 @@ export function sceneSeconds(sc, format) {
   return Math.max(1.6, words(spokenText(sc.vo)) / wpm * 60 + 0.3);
 }
 
-export async function buildProject(video, channel, { captions = video.format !== 'long', timer = /dawn/i.test(channel?.name || '') } = {}) {
+export async function buildProject(video, channel, { captions = video.format !== 'long' || /^\s*[AB]\s*:/im.test(video.scenes.map((x) => x.vo).join('\n')), timer = /dawn/i.test(channel?.name || '') } = {}) {
   await loadMap().catch(() => {});
   const fmt = video.format === 'long' ? 'long' : 'short';
   const p = newProject({ format: fmt, name: video.title || 'Video', channelId: video.channelId, videoId: video.id });
