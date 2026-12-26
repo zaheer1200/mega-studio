@@ -68,3 +68,11 @@ Licence texts are in lib/, data/, flags/ and fonts/.
 ## Tests
 
 `tests/engine-test.html` renders and exports a sample map video. It is not needed to run the app.
+
+## Connect your accounts (new)
+Open **Connect** (or the setup guide that opens on first use). Each platform has a card:
+- **YouTube:** press Continue with Google next to each channel. You sign in on Google's own page in the same tab and come straight back. Your OAuth client needs this app's address under Authorized redirect URIs.
+- **Instagram:** Continue with Facebook (professional account linked to a Facebook Page), or paste a token from your Meta app. A token stays on this device, renews itself and is never put in backups.
+- **Facebook Page:** Continue with Facebook and pick the Page.
+- **TikTok, Threads, X, WhatsApp, LinkedIn:** add the account; posts go out with Share from your phone, caption copied.
+Brands without a YouTube channel (like an Instagram page) are supported: untick "Has a YouTube channel" in the setup guide or the brand's settings.

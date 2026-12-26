@@ -222,3 +222,9 @@ table.matrix th small{display:block;font-size:11px;margin-top:3px}table.matrix i
 .qa,.stat{justify-content:start;align-content:center}
 .pc-head{flex-wrap:wrap}.pc-head>.sp{min-width:150px}
 @media(max-width:820px){.hero>div:first-child{flex-basis:100%}.hero>.sp{display:none}.lrow.roomy{flex-wrap:wrap}.lrow.roomy>button{flex-basis:100%}}
+.tabs button{flex:none}
+.brandcard{margin-bottom:14px}.brandcard .pc-list{margin-top:8px}.brandcard .pc-list li .chip{max-width:45%}
+details.routes{margin-top:10px;font-size:14px}details.routes ul{margin:6px 0 0;padding-left:18px}details.routes li{margin:3px 0}
+details.card>summary{color:var(--ink)}
+@media(max-width:620px){.brandcard .pc-list li{flex-wrap:wrap}.brandcard .pc-list li .chip{order:5;max-width:none}}
+.brandcard .pc-list li>.sp{flex:1 1 55%;min-width:150px}

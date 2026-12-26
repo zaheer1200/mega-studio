@@ -5,29 +5,28 @@ import { $, esc, toast, modal, confirmBox } from '../util.js';
 import { S, save, remove, byId, newChannel, newAccount } from '../store.js';
 import { PLATFORMS, CUT_LABEL, brandAccounts, effectiveRoutes, accountById } from '../platforms.js';
 import { edit as editBrand } from './channels.js';
+import { pmark } from './connect.js';
 import { signInRedirect } from '../youtube.js';
 import { metaTargets, metaSignedIn, igTokenDaysLeft } from '../meta.js';
 
 const badge = (p) => `<span class="pill" style="border-color:${esc(PLATFORMS[p]?.color || '#666')};color:var(--ink)"><span class="dot" style="background:${esc(PLATFORMS[p]?.color || '#666')}"></span>${esc(PLATFORMS[p]?.label || p)}</span>`;
 
 export async function render(main) {
-  main.innerHTML = `<div class="view-head"><div><h1>Accounts</h1><p class="dim">Each brand has its YouTube channel and any other accounts. Routes decide which video goes where, and when.</p></div><span class="sp"></span><button class="pri" id="addBrand">Add brand</button><button id="addAcc">Add account</button></div>
+  const how = (a) => a.platform === 'youtube' ? (a.ytLinked ? 'Uploads from the app' : 'Not linked yet') : (a.method === 'api' && (a.igId || a.pageId) ? 'Posts from the app' : 'Posts by Share');
+  main.innerHTML = `<div class="view-head"><div><h1>Brands</h1><p class="dim">Each brand has its accounts, its posting times and its routes: which video goes where, and when.</p></div><span class="sp"></span><button class="pri" id="addBrand">Add brand</button><a class="btn" href="#connect">Connect accounts</a></div>
   ${S.channels.map((b) => {
-    const accs = brandAccounts(b); const routes = effectiveRoutes(b);
-    return `<div class="card" style="border-top:3px solid ${esc(b.color)};margin-bottom:14px">
-      <div class="row"><h2 style="margin:0">${esc(b.name)}</h2><span class="pill">${b.status === 'paused' ? 'Paused' : 'Active'}</span><span class="sp"></span><button class="sm" data-editb="${b.id}">Edit brand</button>${b.yt === false ? '' : `<button class="sm" data-yt="${b.id}">${b.ytChannelId ? 'YouTube linked' : 'Link YouTube'}</button>`}<button class="sm" data-routes="${b.id}">Routes</button><button class="sm pri" data-adda="${b.id}">Add account</button></div>
-      <p class="dim" style="font-size:13px">${esc(b.niche)} · ${b.dailyLong} long + ${b.dailyShort} Shorts a day${b.yt === false ? ' · no YouTube channel' : b.ytTitle ? ' · YouTube: ' + esc(b.ytTitle) : ''}</p>
-      <div class="scroll"><table><thead><tr><th>Account</th><th>Takes</th><th>Posting times</th><th>How it posts</th><th></th></tr></thead><tbody>
-      ${accs.map((a) => `<tr><td>${badge(a.platform)} <b>${esc(a.name)}</b>${a.handle ? `<div class="dim" style="font-size:12px">${esc(a.handle)}</div>` : ''}</td><td style="font-size:13px">${a.formats.map((f) => esc(CUT_LABEL[f] || f)).join('<br>')}</td><td>${esc((a.slots || []).join(', ') || '-')}${a.delayMin ? `<div class="dim" style="font-size:12px">${a.delayMin} min after YouTube</div>` : ''}</td><td style="font-size:13px">${a.platform === 'youtube' ? 'Upload from the app' : (a.method === 'api' && (a.igId || a.pageId) ? 'Meta API (linked)' : a.method === 'api' ? 'Meta API (not linked yet)' : 'Share to the app')}</td><td>${a.virtual ? '' : `<button class="sm" data-edita="${a.id}">Edit</button>`}</td></tr>`).join('')}
-      </tbody></table></div>
-      <h3>Routes</h3><ul style="margin:0;padding-left:18px;font-size:14px">${routes.map((r) => { const a = accountById(r.to); return a ? `<li>${r.from === 'long' ? 'Long video' : 'Short'} → ${esc(a.name)} <span class="dim">as ${esc(CUT_LABEL[r.cut] || r.cut)}${r.delayMin ? `, from ${r.delayMin} min after YouTube` : ', from the YouTube time'}${a.slots?.length && a.platform !== 'youtube' ? ' at its next posting time' : ''}</span></li>` : ''; }).join('')}</ul>${b.routes?.length ? '' : '<p class="dim" style="font-size:12px">Default routes from each account\'s formats. Press Routes to set your own.</p>'}
-    </div>`;
+    const accs = brandAccounts(b).map((a) => a.platform === 'youtube' ? { ...a, ytLinked: !!b.ytChannelId } : a); const routes = effectiveRoutes(b);
+    return `<section class="card bcard brandcard" style="--bc:${esc(b.color)}">
+      <div class="row"><h2 style="margin:0">${esc(b.name)}</h2>${b.status === 'paused' ? '<span class="chip">Paused</span>' : ''}<span class="sp"></span><button class="sm" data-editb="${b.id}">Edit brand</button><button class="sm" data-routes="${b.id}">Routes</button><button class="sm pri" data-adda="${b.id}">Add account</button></div>
+      <p class="dim small">${esc(b.niche)}${b.yt === false ? ' · no YouTube channel' : b.ytTitle ? ' · YouTube: ' + esc(b.ytTitle) : ''}</p>
+      <ul class="pc-list">${accs.map((a) => `<li>${pmark(a.platform, 34)}<div class="sp"><b>${esc(a.name)}</b><small>${esc([a.handle, a.formats.map((f) => (CUT_LABEL[f] || f).replace(/ \(.*/, '')).join(', '), (a.slots || []).join(', ')].filter(Boolean).join(' · '))}</small></div><span class="chip ${how(a).startsWith('Posts from') || how(a).startsWith('Uploads') ? 'ok' : ''}">${how(a)}</span>${a.virtual ? (b.ytChannelId ? '' : `<button class="sm" data-yt="${b.id}">Link</button>`) : `<button class="sm ghost" data-edita="${a.id}">Edit</button>`}</li>`).join('') || '<li class="dim">No accounts yet. Press Add account.</li>'}</ul>
+      <details class="routes"><summary>Routes: ${routes.length} (${b.routes?.length ? 'your own' : 'automatic'})</summary><ul>${routes.map((r) => { const a = accountById(r.to); return a ? `<li>${r.from === 'long' ? 'Long video' : 'Short'} → <b>${esc(a.name)}</b> <span class="dim">as ${esc(CUT_LABEL[r.cut] || r.cut)}${r.delayMin ? `, ${r.delayMin} min after the main post` : ''}${a.slots?.length && a.platform !== 'youtube' ? ', at its next posting time' : ''}</span></li>` : ''; }).join('')}</ul></details>
+    </section>`;
   }).join('')}
-  <h2>What each platform takes, and how the app posts there</h2>
-  <div class="scroll"><table><thead><tr><th>Platform</th><th>Longest video</th><th>Caption</th><th>Route</th></tr></thead><tbody>${Object.entries(PLATFORMS).filter(([k]) => k !== 'other').map(([k, p]) => `<tr><td>${badge(k)}</td><td>${Object.entries(p.maxSec).map(([f, s]) => `${f}: ${s >= 3600 ? Math.round(s / 3600) + ' h' : s >= 60 ? Math.round(s / 60) + ' min' : s + ' s'}`).join('<br>')}</td><td>${p.caption.toLocaleString()} characters</td><td style="font-size:13px">${esc(p.how)}</td></tr>`).join('')}</tbody></table></div>
-  <p class="dim" style="font-size:13px">Limits from each platform's developer documentation, read 26 Dec 2026. The platform has the final word.</p>`;
+  <details class="card"><summary><b>What each platform takes, and how the app posts there</b></summary>
+  <div class="scroll"><table><thead><tr><th>Platform</th><th>Longest video</th><th>Caption</th><th>How it posts</th></tr></thead><tbody>${Object.entries(PLATFORMS).filter(([k]) => k !== 'other').map(([k, p]) => `<tr><td>${badge(k)}</td><td>${Object.entries(p.maxSec).map(([f, s]) => `${f}: ${s >= 3600 ? Math.round(s / 3600) + ' h' : s >= 60 ? Math.round(s / 60) + ' min' : s + ' s'}`).join('<br>')}</td><td>${p.caption.toLocaleString()} characters</td><td style="font-size:13px">${esc(p.how)}</td></tr>`).join('')}</tbody></table></div>
+  <p class="dim" style="font-size:13px">Limits from each platform's developer documentation, read 26 Dec 2026. The platform has the final word.</p></details>`;
   $('#addBrand').onclick = async () => { const c = newChannel(); await save('channels', c); editBrand(c, main, render); };
-  $('#addAcc').onclick = () => editAccount(newAccount({ brandId: S.channels[0]?.id }), main, true);
   main.onclick = async (e) => {
     const d = e.target.dataset;
     if (d.editb) editBrand(byId('channels', d.editb), main, render);
