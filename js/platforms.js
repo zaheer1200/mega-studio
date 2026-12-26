@@ -57,7 +57,8 @@ export function captionFor(video, acc) {
 export function planPosts(video) {
   const brand = byId('channels', video.channelId); if (!brand) return [];
   const base = video.publishAt ? parseLocalDT(video.publishAt) : null;
-  const keep = (video.posts || []).filter((p) => ['posted', 'shared', 'scheduled'].includes(p.status));
+  // Your own changes stay: edited, held, cancelled, approved or already sent posts are kept as they are.
+  const keep = (video.posts || []).filter((p) => ['posted', 'shared', 'scheduled', 'held', 'cancelled', 'approved', 'awaiting'].includes(p.status) || p.edited);
   const out = [...keep];
   for (const r of effectiveRoutes(brand)) {
     if (r.from !== (video.format === 'long' ? 'long' : 'short')) continue;
@@ -110,6 +111,7 @@ export async function shareFile(blob, name, caption) {
   return 'saved';
 }
 export async function fileForPost(video, post) {
+  if (post.fileBlobId) { const b = await blobGet(post.fileBlobId); if (b) return { blob: b, name: (post.fileName || 'post-file').replace(/[^\w.-]+/g, '-') }; }
   const id = post.cut === 'teaser' ? video.teaserBlobId : video.exportBlobId; if (!id) return null;
   const b = await blobGet(id); const meta = post.cut === 'teaser' ? video.teaserMeta : video.exportMeta;
   return { blob: b, name: (video.title || 'video').replace(/[^\w-]+/g, '-').slice(0, 60) + (post.cut === 'teaser' ? '-teaser' : '') + (meta?.ext || '.mp4') };

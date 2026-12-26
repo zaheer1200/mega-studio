@@ -28,6 +28,7 @@ export async function render(main) {
   <div class="hero"><div><p class="dim">${now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${hello(now.getHours())}</h1></div><span class="sp"></span>
     <button class="pri lg" data-go="ideas">+ New video</button><button class="lg" data-go="queue">Open the queue</button></div>
   ${left.length && !S.settings.setupDone ? `<div class="card setup-card"><div class="ring" style="--p:${Math.round((checks.length - left.length) / checks.length * 100)}"><b>${checks.length - left.length}/${checks.length}</b></div><div class="sp"><h3>Finish setting up</h3><p class="dim">Next: ${esc(left[0].label)}</p></div><button class="pri" data-go="setup-${left[0].step}">Continue</button></div>` : ''}
+  ${matchMedia('(display-mode: standalone)').matches || S.settings.hideInstall ? '' : `<div class="card install-card"><div class="sp"><h3 style="margin:0">Install Mega Studio on this phone or computer</h3><p class="dim small" style="margin:4px 0 0">${window.__install ? 'One tap adds it to your home screen. It opens full screen and works offline.' : /iPhone|iPad/.test(navigator.userAgent) ? 'In Safari, tap Share, then Add to Home Screen.' : 'In Chrome, open the menu (three dots), then Install app or Add to Home screen.'}</p></div>${window.__install ? '<button class="pri" id="inst">Install</button>' : ''}<button class="ghost sm" id="instx">Hide</button></div>`}
   <div class="stats">
     <div class="stat"><span>In progress</span><b>${open.length}</b></div>
     <div class="stat"><span>Scheduled this week</span><b>${scheduled}</b></div>
@@ -56,6 +57,8 @@ export async function render(main) {
   <h2>Next steps</h2>
   ${next.length ? `<div class="list">${next.map((v) => `<button class="litem" data-v="${v.id}"><span class="stage s-${v.stage}">${esc(STAGE_LABEL[v.stage])}</span><div class="sp"><b>${esc(v.title || '(untitled)')}</b><small>${esc(step(v) || '')} · ${esc(channelOf(v)?.name || '')}</small></div><span class="dim small">${v.publishAt ? parseLocalDT(v.publishAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</span></button>`).join('')}</div>` : '<div class="empty"><b>Nothing in progress</b><br>Press New video, or let Autopilot in the Queue fill today\'s slots.</div>'}
   <div class="card tip"><span class="pill">${esc(tip[0])}</span><p>${esc(tip[1])}</p></div>`;
+  main.querySelector('#inst') && (main.querySelector('#inst').onclick = async () => { await window.__install.prompt(); });
+  main.querySelector('#instx') && (main.querySelector('#instx').onclick = async () => { S.settings.hideInstall = true; const { saveSettings } = await import('../store.js'); await saveSettings(); render(main); });
   main.onclick = (e) => {
     const g = e.target.closest('[data-go]'); if (g) { const [r, a] = g.dataset.go.split('-'); go(r, a); return; }
     const v = e.target.closest('[data-v]'); if (v) go('writer', v.dataset.v);

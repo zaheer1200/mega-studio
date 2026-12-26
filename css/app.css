@@ -244,3 +244,12 @@ details.card>summary{color:var(--ink)}
 @keyframes blink{50%{opacity:.4}}
 .rec-side{display:grid;gap:8px;align-content:start}.rec-side h3{margin:6px 0 0}
 @media(max-width:900px){.rec{grid-template-columns:1fr}.rec-stage{min-height:50vh}.kscore{flex-wrap:wrap}}
+/* v5: post cards */
+.postcard{display:flex;gap:12px;align-items:flex-start;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px}
+.postcard.due{border-color:rgba(255,59,48,.55)}
+.postcard small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
+.postcard .cap{margin:6px 0 0;font-size:14px;color:var(--ink);white-space:pre-wrap;word-break:break-word}
+.postcard .pbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:240px}
+.postedit .note{margin-top:0}
+@media(max-width:620px){.postcard{flex-wrap:wrap}.postcard .pbtns{max-width:none;width:100%;justify-content:stretch}.postcard .pbtns button{flex:1}}
+.install-card{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}

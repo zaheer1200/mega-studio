@@ -14,6 +14,7 @@ import { nextSlot } from './queue.js';
 import { go } from '../app.js';
 import { PLATFORMS, planPosts, accountById, checkPost } from '../platforms.js';
 import { postNow, markPosted } from '../publish.js';
+import { editPost, statusChip } from './postedit.js';
 import { seoScore, suggestTags, readability, snippets, saveSnippets } from '../seo.js';
 
 export async function render(main, arg) {
@@ -159,11 +160,11 @@ function postsTab(v) {
   return `<p class="dim">YouTube is this video's own upload (Upload settings and the Queue). These are the other accounts it goes to, from the brand's routes in Accounts.</p>
     <div class="row" style="margin-bottom:8px"><button class="pri" id="plan">${posts.length ? 'Refresh the plan' : 'Make the plan'}</button>${v.format === 'long' ? `<button id="teaser">${v.teaserProjectId ? 'Open the vertical teaser' : 'Make a vertical teaser'}</button>` : ''}</div>
     ${posts.length ? posts.map((p, i) => { const a = accountById(p.accountId); const P = PLATFORMS[a?.platform] || PLATFORMS.other; const iss = checkPost(v, p); const s2 = st[p.status] || st.planned;
-      return `<div class="card" style="margin-bottom:8px;border-left:3px solid ${P.color}"><div class="row"><b>${esc(a?.name || 'Removed account')}</b><span class="pill">${esc(p.cut === 'teaser' ? 'Vertical teaser' : 'Main video')}</span><span class="pill" style="color:${s2[1]}">${s2[0]}</span><span class="sp"></span>
+      return `<div class="card" style="margin-bottom:8px;border-left:3px solid ${P.color}"><div class="row"><b>${esc(a?.name || 'Removed account')}</b><span class="pill">${esc(p.cut === 'teaser' ? 'Vertical teaser' : 'Main video')}</span>${statusChip(p)}<span class="sp"></span>
         <input type="datetime-local" data-pi="${i}" data-pk="at" value="${esc(p.at || '')}" style="width:auto"></div>
         <textarea data-pi="${i}" data-pk="caption" rows="3" style="margin-top:6px;font-size:14px">${esc(p.caption || '')}</textarea>
         ${iss.length ? `<ul style="color:var(--warn);font-size:13px;margin:4px 0">${iss.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${p.note ? `<p class="dim" style="font-size:12px">${esc(p.note)}</p>` : ''}
-        <div class="row" style="margin-top:6px"><button class="sm pri" data-post="${i}">${a && a.method === 'api' && (a.igId || a.pageId) ? 'Post' : 'Share to app'}</button>${p.status === 'shared' ? `<button class="sm" data-done="${i}">Mark posted</button>` : ''}<button class="sm ghost" data-rmp="${i}">Remove</button></div></div>`; }).join('') : '<div class="empty">No plan yet. Press "Make the plan" to list every account this video should go to.</div>'}`;
+        <div class="row" style="margin-top:6px"><button class="sm" data-pedit="${i}">Edit, hold or cancel</button><button class="sm pri" data-post="${i}">${a && a.method === 'api' && (a.igId || a.pageId) ? 'Post' : 'Share to app'}</button>${p.status === 'shared' ? `<button class="sm" data-done="${i}">Mark posted</button>` : ''}<button class="sm ghost" data-rmp="${i}">Remove</button></div></div>`; }).join('') : '<div class="empty">No plan yet. Press "Make the plan" to list every account this video should go to.</div>'}`;
 }
 function checkTab(v) {
   v.checklist ||= {};
@@ -251,6 +252,7 @@ function bind(main, v) {
     if (e.target.id === 'plan') { v.posts = planPosts(v); await persist(); if (!v.posts.length) toast('No routes for this brand and format. Add accounts in Accounts.'); refreshKeep(); }
     if (e.target.id === 'teaser') { if (v.teaserProjectId && byId('projects', v.teaserProjectId)) return go('studio', v.teaserProjectId); if (!v.projectId) return toast('Build the long video first'); const { verticalCut } = await import('./studio.js'); const p = await verticalCut(byId('projects', v.projectId), 0, 45, v); go('studio', p.id); }
     if (d.post != null) { await postNow(v, v.posts[+d.post]); refreshKeep(); }
+    if (d.pedit != null) { if (await editPost(v, v.posts[+d.pedit])) refreshKeep(); }
     if (d.done != null) { await markPosted(v, v.posts[+d.done]); refreshKeep(); }
     if (d.rmp != null) { v.posts.splice(+d.rmp, 1); await persist(); refreshKeep(); }
   };

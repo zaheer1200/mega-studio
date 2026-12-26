@@ -11,6 +11,8 @@ import { buildProject } from '../autobuild.js';
 import { aiReady, draftScript } from '../ai.js';
 import { SCRIPT_TEMPLATES } from '../knowledge.js';
 import { go } from '../app.js';
+import { editPost, statusChip, isOpen } from './postedit.js';
+import { pmark } from './connect.js';
 import { PLATFORMS, allPosts, planPosts } from '../platforms.js';
 import { postNow, markPosted } from '../publish.js';
 
@@ -121,15 +123,28 @@ export async function uploadOne(v, batch = false) {
   } catch (e) { toast('Upload failed: ' + e.message, 8000); return false; }
   finally { wrap.remove(); }
 }
+let postFilter = 'open';
 function posts(el, main) {
-  const rows = allPosts(); const now = Date.now();
+  const all = allPosts(); const now = Date.now();
+  const rows = all.filter(({ p }) => postFilter === 'all' ? true : postFilter === 'open' ? isOpen(p) && p.status !== 'held' : postFilter === 'held' ? p.status === 'held' : !isOpen(p));
   const unplanned = S.videos.filter((v) => (v.exportBlobId || v.stage === 'scheduled' || v.stage === 'published') && !(v.posts || []).length);
-  el.innerHTML = `<div class="row" style="margin-bottom:10px"><span class="dim">Instagram, Facebook, TikTok and the rest, from each brand's routes (Accounts).</span><span class="sp"></span>${unplanned.length ? `<button class="pri" id="planAll">Plan posts for ${unplanned.length} video${unplanned.length > 1 ? 's' : ''}</button>` : ''}</div>
-  ${rows.length ? `<div class="scroll"><table><thead><tr><th>When</th><th>Account</th><th>Video</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(({ v, p, acc }, i) => { const P = PLATFORMS[acc?.platform] || PLATFORMS.other; const due = p.status === 'planned' && p.at && parseLocalDT(p.at).getTime() <= now + 30 * 60000; return `<tr style="${due ? 'background:rgba(255,59,48,.08)' : ''}"><td>${p.at ? parseLocalDT(p.at).toLocaleString([], { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '<span class="dim">no time</span>'}${due ? '<div style="color:var(--acc);font-size:12px">due now</div>' : ''}</td><td><span class="dot" style="background:${P.color}"></span> ${esc(acc?.name || 'Removed')}</td><td><a href="#writer-${v.id}">${esc(v.title || '(untitled)')}</a><div class="dim" style="font-size:12px">${p.cut === 'teaser' ? 'vertical teaser' : 'main video'}</div></td><td>${esc(p.status)}</td><td class="row" style="flex-wrap:nowrap">${['planned', 'shared'].includes(p.status) ? `<button class="sm pri" data-pp="${i}">${p.status === 'shared' ? 'Share again' : 'Post'}</button>` : ''}${p.status === 'shared' ? `<button class="sm" data-pd="${i}">Mark posted</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No posts planned for other accounts yet. Add accounts in Accounts, then press "Make the plan" on a video (Writer, Where it goes).</div>'}`;
+  const count = (f) => all.filter(({ p }) => f === 'open' ? isOpen(p) && p.status !== 'held' : f === 'held' ? p.status === 'held' : !isOpen(p)).length;
+  el.innerHTML = `<div class="row" style="margin-bottom:10px"><div class="seg">${[['open', 'Coming up'], ['held', 'On hold'], ['done', 'Done or cancelled'], ['all', 'All']].map(([k, l]) => `<button data-f="${k}" class="${postFilter === k ? 'on' : ''}">${l}${k === 'all' ? '' : ' ' + count(k)}</button>`).join('')}</div><span class="sp"></span>${unplanned.length ? `<button class="pri" id="planAll">Plan posts for ${unplanned.length} video${unplanned.length > 1 ? 's' : ''}</button>` : ''}</div>
+  ${rows.length ? `<div class="list">${rows.map(({ v, p, acc }, i) => { const due = ['planned', 'approved'].includes(p.status) && p.at && parseLocalDT(p.at).getTime() <= now + 30 * 60000;
+    return `<div class="postcard ${due ? 'due' : ''}">${pmark(acc?.platform || 'other', 40)}<div class="sp"><div class="row"><b>${esc(acc?.name || 'Removed account')}</b>${statusChip(p)}${due ? '<span class="chip warn">Due now</span>' : ''}</div>
+      <small>${p.at ? parseLocalDT(p.at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'No time set'} · ${esc(v.title || '(untitled)')} · ${p.cut === 'teaser' ? 'vertical teaser' : 'main video'}</small>
+      <p class="cap">${esc((p.caption || '').slice(0, 160))}${(p.caption || '').length > 160 ? '…' : ''}</p></div>
+      <div class="pbtns"><button class="sm" data-pe="${i}">Edit</button>${isOpen(p) && p.status !== 'held' ? `<button class="sm pri" data-pp="${i}">${p.status === 'shared' ? 'Share again' : 'Post'}</button>` : ''}${p.status === 'shared' ? `<button class="sm" data-pd="${i}">Mark posted</button>` : ''}${isOpen(p) ? `<button class="sm ghost" data-ph="${i}">${p.status === 'held' ? 'Resume' : 'Hold'}</button>` : ''}</div></div>`; }).join('')}</div>`
+    : `<div class="empty">${all.length ? 'Nothing here.' : 'No posts planned for other accounts yet. Add accounts on Connect, then press Make the plan on a video (Writer, Where it goes).'}</div>`}`;
   el.onclick = async (e) => {
-    if (e.target.id === 'planAll') { for (const v of unplanned) { v.posts = planPosts(v); await save('videos', v); } render(main); return; }
-    const d = e.target.dataset; const r = rows[+(d.pp ?? d.pd)]; if (!r) return;
-    if (d.pp != null) await postNow(r.v, r.p); if (d.pd != null) await markPosted(r.v, r.p); render(main);
+    const f = e.target.closest('[data-f]'); if (f) { postFilter = f.dataset.f; posts(el, main); return; }
+    if (e.target.id === 'planAll') { for (const v of unplanned) { v.posts = planPosts(v); await save('videos', v); } posts(el, main); return; }
+    const d = e.target.dataset; const r = rows[+(d.pp ?? d.pd ?? d.pe ?? d.ph)]; if (!r) return;
+    if (d.pe != null) await editPost(r.v, r.p);
+    if (d.pp != null) await postNow(r.v, r.p);
+    if (d.pd != null) await markPosted(r.v, r.p);
+    if (d.ph != null) { r.p.status = r.p.status === 'held' ? (r.p.approved ? 'approved' : 'planned') : 'held'; r.p.edited = true; await save('videos', r.v); toast(r.p.status === 'held' ? 'On hold: it will not post' : 'Back in the plan'); }
+    posts(el, main);
   };
 }
 function log(el) {

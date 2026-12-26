@@ -8,6 +8,8 @@ import { publishInstagramReel, publishFacebookReel, igTokenRenew } from './meta.
 export async function postNow(video, post) {
   const acc = accountById(post.accountId); if (!acc) return toast('That account was removed');
   const P = PLATFORMS[acc.platform] || PLATFORMS.other; const issues = checkPost(video, post);
+  if (post.status === 'held') return toast('This post is on hold. Resume it first.');
+  if (post.status === 'cancelled') return toast('This post was cancelled. Restore it first.');
   if (acc.needsApproval && !post.approved) return askApproval(video, post, acc);
   const f = await fileForPost(video, post);
   if (!f?.blob) return toast(post.cut === 'teaser' ? 'Make and export the vertical teaser first (Studio: Vertical cut)' : 'Export the video first');
