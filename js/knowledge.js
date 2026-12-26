@@ -182,6 +182,13 @@ export const SCRIPT_TEMPLATES = {
     ['The lesson', 'One business lesson the friends argue about in plain words.', 'text'],
     ['Close', 'Answer the question fully. One question for the comments. Point to the next story.', 'text'],
   ],
+  storyShort: [
+    ['Hook', 'A: says the most surprising number or fact in one line (first 2 seconds).', 'counter'],
+    ['The question', 'B: asks the question every viewer has. Short and natural.', 'text'],
+    ['The answer', 'A: gives the real reason in one or two short lines.', 'chapter'],
+    ['The twist', 'B: reacts, then A: adds the detail nobody expects.', 'counter'],
+    ['Close', 'B: sums it up in one line that loops back to the hook. Ask one question for the comments.', 'text'],
+  ],
   compare: [
     ['Smallest first', 'Start with something everyone knows, at real scale.', 'counter'],
     ['Step up', 'The next one, side by side, with its size in numbers.', 'counter'],
@@ -230,5 +237,5 @@ export function earnings({ views = 0, rpmLow = 2.5, rpmHigh = 5.5 }) {
 export function viewsForHours(hours, avgMinutes) { return Math.ceil(hours * 60 / Math.max(0.1, avgMinutes)); }
 
 // The script shape for a brand: the daily recap for Dawn, the two-friends story for business brands' long videos.
-export const templateFor = (ch, fmt) => (/dawn/i.test(ch?.name || '') ? 'dawn' : fmt === 'long' && /business|compan|dollar|startup|founder/i.test(`${ch?.name} ${ch?.niche}`) ? 'story' : fmt === 'long' ? 'long' : 'short');
+export const templateFor = (ch, fmt) => (/dawn/i.test(ch?.name || '') ? 'dawn' : /business|compan|dollar|startup|founder/i.test(`${ch?.name} ${ch?.niche}`) ? (fmt === 'long' ? 'story' : 'storyShort') : fmt === 'long' ? 'long' : 'short');
 export const scenesFor = (ch, fmt, uid) => SCRIPT_TEMPLATES[templateFor(ch, fmt)].map(([n, d, vis]) => ({ id: uid('s_'), vo: '', placeholder: `${n}: ${d}`, visual: vis, sfx: 'none' }));
