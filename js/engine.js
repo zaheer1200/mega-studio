@@ -153,9 +153,10 @@ function drawText(ctx, clip, P, lt, W, H) {
   const p = clamp(lt / animDur, 0, 1);
   if (t.preset === 'counter') {
     const v = lerp(+t.from || 0, +t.to || 0, EASE.out(p));
-    const dec = String(t.to).includes('.') ? (String(t.to).split('.')[1] || '').length : 0;
+    const dec = t.dec ?? (String(t.to).includes('.') ? (String(t.to).split('.')[1] || '').length : 0);
     const num = v.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-    raw = raw.includes('{n}') ? raw.replace('{n}', num) : num;
+    // {n} may have become {N} when the text is set in capitals.
+    raw = /\{n\}/i.test(raw) ? raw.replace(/\{n\}/i, num) : num;
   }
   const L = layoutText(ctx, raw, t, size, W * (P.maxW ?? t.maxW ?? 0.86));
   const totalH = L.lines.length * L.lineH;

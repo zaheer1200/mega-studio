@@ -113,7 +113,7 @@ function draw(main, v) {
       <select id="tpl" style="width:auto"><option value="">Template…</option>${Object.keys(SCRIPT_TEMPLATES).map((k) => `<option value="${k}">${{ long: 'Long video (8 min)', short: 'Short (30-50 s)', dawn: 'Daily Dawn recap (60 s)', sleep: 'Sleep documentary', story: 'Business story, two friends (8 min)', storyShort: 'Business Short, two friends (40 s)', compare: 'Size comparison (3D)' }[k] || k}</option>`).join('')}</select>
       <button id="hook">Hooks</button><button id="snip">Snippets</button><button id="prompter">Teleprompter</button>
       ${aiReady() ? '<button id="ai">Draft with AI</button>' : '<a class="btn ghost" href="#tools" title="Connect a free AI tool such as Gemini or Groq to draft scripts">Connect AI to draft</a>'}
-      <button id="listen">Listen</button><button id="copyscript" title="Copy the whole script as text">Copy script</button><button id="dupv" title="A new video with the same script, to try another angle or brand">Make a copy</button>
+      <button id="listen">Listen</button><button id="copyscript" title="Copy the whole script as text">Copy script</button><button id="dupv" title="A new video with the same script, to try another angle or brand">Make a copy</button><button id="peek" title="See a few moments of the video before you build it">Preview</button>
     </div>
     <datalist id="cn"></datalist>
     <div id="scenes">${v.scenes.map((s, i) => sceneRow(s, i, v)).join('') || '<div class="empty">No scenes yet. Pick a template, paste a script, or add a scene.</div>'}</div>
@@ -244,6 +244,17 @@ function bind(main, v) {
   // package tab
   main.addEventListener('click', async (e) => { const t = e.target.dataset.usetitle; if (t) { v.title = t; await persist(); $('#title').value = t; toast('Title set'); } });
   $('#aipack').onclick = async () => { try { const r = await draftPackage(v, channelOf(v)); v.titles = r.titles; v.description = r.description; v.tags = (r.tags || []).join(', '); v.pinned = r.pinned; v.thumbBrief = r.thumb; await persist(); refresh(); $$('#wtabs button')[1].click(); } catch (er) { toast('AI failed: ' + er.message, 6000); } };
+  $('#peek').onclick = async (e) => {
+    if (!v.scenes.length) return toast('Add a scene first'); const b = e.target; b.disabled = true; b.textContent = 'Drawing…';
+    try { const { buildProject } = await import('../autobuild.js'); const { exportStill } = await import('../export.js');
+      const p = await buildProject(v, channelOf(v)); let t = 0; const mids = v.scenes.map((x) => { const d = sceneSeconds(x, v.format); const m = t + d * 0.6; t += d; return m; });
+      const pick = [...new Set([0, Math.floor(mids.length / 3), Math.floor(mids.length * 2 / 3), mids.length - 1])].filter((i) => i < mids.length);
+      const urls = []; for (const i of pick) urls.push([i, URL.createObjectURL(await exportStill(p, Math.min(mids[i], t - 0.05)))]);
+      await modal({ title: 'Preview', wide: true, body: `<p class="dim small">${urls.length > 1 ? urls.length + ' moments' : 'One moment'} of the video as it would be built now. Voices are not played here.</p><div class="g2">${urls.map(([i, u]) => `<figure style="margin:0"><img src="${u}" alt="Scene ${i + 1}" style="width:100%;border-radius:8px;background:#000"><figcaption class="dim small">Scene ${i + 1}</figcaption></figure>`).join('')}</div>` });
+      urls.forEach(([, u]) => URL.revokeObjectURL(u));
+    } catch (err) { toast('Preview failed: ' + err.message, 6000); }
+    b.disabled = false; b.textContent = 'Preview';
+  };
   $('#dupv').onclick = async () => {
     const c = structuredClone(v); Object.assign(c, { id: uid('v_'), title: `${v.title || 'Untitled'} (copy)`, publishAt: '', posts: [], stage: v.stage === 'published' || v.stage === 'scheduled' || v.stage === 'ready' ? 'edit' : v.stage, created: Date.now() });
     for (const k of ['ytId', 'exportBlobId', 'projectId', 'thumbBlobId', 'uploadedAt', 'planBatch']) delete c[k];

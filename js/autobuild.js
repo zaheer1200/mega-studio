@@ -77,7 +77,7 @@ export async function buildProject(video, channel, { captions = video.format !==
       const counter = vis === 'counter' && num;
       const tc = newClip('text', p, {
         start: t0 + 0.05, dur: Math.max(1, dur - 0.05), name: 'On-screen words',
-        text: { value: counter ? `${num[1]}{n}${num[3]}` : sc.screen, font: br.font || 'Oswald', size: Math.round(m * (fmt === 'short' || friendsLong ? 0.1 : 0.075)), color: br.ink || '#fff', accent: br.accent || '#ffcc00', preset: counter ? 'counter' : 'words', from: 0, to: counter ? +num[2].replace(/,/g, '') : 0, strokeW: 0, shadow: 0.8, bg: counter ? (br.accent || '#e8251a') : '' , upper: true },
+        text: { value: counter ? `${num[1]}{n}${num[3]}` : sc.screen, font: br.font || 'Oswald', size: Math.round(m * (fmt === 'short' || friendsLong ? 0.1 : 0.075)), color: br.ink || '#fff', accent: br.accent || '#ffcc00', preset: counter ? 'counter' : 'words', from: 0, to: counter ? +num[2].replace(/,/g, '') : 0, dec: counter ? ((num[2].split('.')[1] || '').length) : undefined, strokeW: 0, shadow: 0.8, bg: counter ? (br.accent || '#e8251a') : '' , upper: true },
         props: { y: textY }, anim: { in: { type: counter ? 'pop' : 'none', dur: 0.3, ease: 'back' }, out: { type: 'fade', dur: 0.2 } },
       });
       T('Text').clips.push(tc);
