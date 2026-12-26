@@ -322,6 +322,8 @@ export async function thumbProject(v, template = 'map') {
     const cam = fitCamera(country, W, H, 0.08); cam.zoom += Math.log2(0.6); const m = newClip('map', p, { start: 0, dur: 1, map: { style: 'satellite dark', hl: [{ name: findCountry(country).name, fill: 'flag', at: -1, raise: true, pulse: false }], dim: true } });
     Object.assign(m.props, cam, { x: W * 0.68 }); m.anim = { in: { type: 'none', dur: 0 }, out: { type: 'none', dur: 0 } }; T('Media').clips.push(m);
   }
+  // Business stories without a map get a rising arrow on the right in the brand's accent colour.
+  if (!country && /business|compan|dollar|startup|founder/i.test(`${ch?.name} ${ch?.niche}`)) T('Graphics').clips.push(newClip('shape', p, { start: 0, dur: 1, shape: { kind: 'arrow', fill: br.accent || '#2ecc71', stroke: br.accent || '#2ecc71', strokeW: 30 }, props: { x: W * 0.76, y: H * 0.45, w: 420, h: 110, rot: -35 }, anim: { in: { type: 'none', dur: 0 }, out: { type: 'none', dur: 0 } } }));
   T('Text').clips.push(newClip('text', p, { start: 0, dur: 1, text: { value: words3.replace(/^(\S+)/, '*$1*'), font: 'Anton', size: 150, color: '#ffffff', accent: br.accent || '#ffcc00', strokeW: 14, stroke: '#000000', shadow: 1, align: 'left', maxW: 0.5, lineH: 1 }, props: { x: W * 0.06, y: H * 0.5 }, anim: { in: { type: 'none', dur: 0 }, out: { type: 'none', dur: 0 } } }));
   T('Graphics').clips.push(newClip('adjust', p, { start: 0, dur: 1, fx: { vignette: 0.45, sat: 1.15, contrast: 1.08 } }));
   await save('projects', p); v.thumbProjectId = p.id; await save('videos', v);

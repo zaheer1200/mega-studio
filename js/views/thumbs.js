@@ -13,6 +13,7 @@ const TEMPLATES = {
   number: 'One huge number and a short label',
   versus: 'Two sides with a VS badge',
   photo: 'Your picture, a circle highlight and an arrow',
+  money: 'Business story: a big dollar figure, a rising arrow and 3 words',
 };
 export async function render(main) {
   if (S.projects.some((p) => p.kind === 'thumb' && p.tracks?.some((t) => t.clips.some((c) => c.type === 'map')))) await loadMap().catch(() => {});
@@ -37,6 +38,9 @@ async function fromTemplate(k) {
   if (k === 'number') { T('Text').clips.push(newClip('text', p, { ...still, text: { value: '*15*', font: 'Anton', size: 420, strokeW: 0, shadow: 1, accent: '#ffcc00' }, props: { y: H * 0.45 } }), newClip('text', p, { ...still, text: { value: 'COUNTRIES IN 1 NIGHT', font: 'Oswald', size: 80, bg: '#e8251a' }, props: { y: H * 0.82 } })); }
   if (k === 'versus') { T('Media').clips.push(newClip('shape', p, { ...still, shape: { kind: 'rect', fill: '#2563c9' }, props: { x: W * 0.25, y: H / 2, w: W / 2, h: H } }), newClip('shape', p, { ...still, shape: { kind: 'rect', fill: '#c62828' }, props: { x: W * 0.75, y: H / 2, w: W / 2, h: H } })); T('Graphics').clips.push(newClip('shape', p, { ...still, shape: { kind: 'circle', fill: '#111', stroke: '#fff', strokeW: 10 }, props: { w: 230, h: 230 } })); T('Text').clips.push(newClip('text', p, { ...still, text: { value: 'VS', font: 'Anton', size: 130 } }), newClip('text', p, { ...still, text: { value: 'LEFT', font: 'Anton', size: 120, strokeW: 10 }, props: { x: W * 0.22, y: H * 0.8 } }), newClip('text', p, { ...still, text: { value: 'RIGHT', font: 'Anton', size: 120, strokeW: 10 }, props: { x: W * 0.78, y: H * 0.8 } })); }
   if (k === 'photo') { T('Graphics').clips.push(newClip('shape', p, { ...still, shape: { kind: 'ring', fill: '', stroke: '#ff3b30', strokeW: 16 }, props: { x: W * 0.62, y: H * 0.48, w: 320, h: 320 } }), newClip('shape', p, { ...still, shape: { kind: 'arrow', fill: '#ff3b30', stroke: '#ff3b30', strokeW: 26 }, props: { x: W * 0.36, y: H * 0.62, w: 300, h: 80, rot: -20 } })); T('Text').clips.push(newClip('text', p, { ...still, text: { value: 'ADD YOUR PHOTO', font: 'Anton', size: 90, strokeW: 10, align: 'left', maxW: 0.4 }, props: { x: W * 0.05, y: H * 0.2 } })); }
+  if (k === 'money') { T('Background').clips[0].fill = { a: '#12301f', b: '#040a06', grad: 'radial' };
+    T('Graphics').clips.push(newClip('shape', p, { ...still, shape: { kind: 'arrow', fill: '#2ecc71', stroke: '#2ecc71', strokeW: 30 }, props: { x: W * 0.74, y: H * 0.42, w: 420, h: 110, rot: -35 } }));
+    T('Text').clips.push(newClip('text', p, { ...still, text: { value: '*$1B*', font: 'Anton', size: 380, strokeW: 0, shadow: 1, accent: '#2ecc71', align: 'left' }, props: { x: W * 0.06, y: H * 0.42 } }), newClip('text', p, { ...still, text: { value: 'FROM ONE KITCHEN', font: 'Oswald', size: 84, bg: '#111', align: 'left' }, props: { x: W * 0.06, y: H * 0.8 } })); }
   T('Graphics').clips.push(newClip('adjust', p, { ...still, fx: { vignette: 0.45, sat: 1.15, contrast: 1.08 } }));
   await save('projects', p); return p;
 }
