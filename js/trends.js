@@ -58,7 +58,7 @@ export async function wikiTop(lang = 'en') {
       if (!r.ok) continue;
       const j = await r.json();
       return (j.items?.[0]?.articles || []).filter((a) => !/^(Main_Page|Special:|Wikipedia:|Portal:|File:|Help:|-$|Cleopatra$)/.test(a.article) && !a.article.includes(':'))
-        .slice(0, 40).map((a) => ({ src: 'wiki', title: a.article.replace(/_/g, ' '), url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(a.article)}`, views: a.views, perDay: a.views }));
+        .filter((a) => SAFE(a.article.replace(/_/g, ' '))).slice(0, 40).map((a) => ({ src: 'wiki', title: a.article.replace(/_/g, ' '), url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(a.article)}`, views: a.views, perDay: a.views }));
     }
     throw new Error('Wikipedia did not answer. Try again in a minute.');
   }, 60);
@@ -67,10 +67,10 @@ export async function wikiTop(lang = 'en') {
 export async function redditHot(subs = ['popular']) {
   const list = subs.filter(Boolean).slice(0, 4);
   return cached(`reddit:${list.join('+')}`, async () => {
-    const r = await fetch(`https://www.reddit.com/r/${list.map(encodeURIComponent).join('+')}/hot.json?limit=40&raw_json=1`);
-    if (!r.ok) throw new Error(`Reddit did not answer (${r.status}). It sometimes blocks web apps; the link below opens it directly.`);
+    const r = await fetch(`https://www.reddit.com/r/${list.map(encodeURIComponent).join('+')}/hot.json?limit=40&raw_json=1`).catch(() => ({ ok: false }));
+    if (!r.ok) throw new Error('Reddit did not answer this time. It often blocks web apps, so the link below opens these communities directly.');
     const j = await r.json();
-    return (j.data?.children || []).map((c) => c.data).filter((d) => !d.stickied && !d.over_18)
+    return (j.data?.children || []).map((c) => c.data).filter((d) => !d.stickied && !d.over_18 && SAFE(d.title))
       .map((d) => ({ src: 'reddit', title: d.title, by: 'r/' + d.subreddit, url: 'https://www.reddit.com' + d.permalink, thumb: /^https:/.test(d.thumbnail || '') ? d.thumbnail : '', views: d.score, comments: d.num_comments, perDay: Math.round(d.score / ageDays(new Date(d.created_utc * 1000).toISOString())), when: new Date(d.created_utc * 1000).toISOString() }))
       .sort((a, b) => b.perDay - a.perDay);
   });
@@ -81,7 +81,7 @@ export async function hnTop() {
     const r = await fetch('https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=30');
     if (!r.ok) throw new Error('Hacker News did not answer.');
     const j = await r.json();
-    return j.hits.map((h) => ({ src: 'hn', title: h.title, by: 'Hacker News', url: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`, views: h.points, comments: h.num_comments, perDay: Math.round(h.points / ageDays(h.created_at)), when: h.created_at }));
+    return j.hits.filter((h) => SAFE(h.title)).map((h) => ({ src: 'hn', title: h.title, by: 'Hacker News', url: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`, views: h.points, comments: h.num_comments, perDay: Math.round(h.points / ageDays(h.created_at)), when: h.created_at }));
   });
 }
 
@@ -89,10 +89,12 @@ export async function hnTop() {
 export async function searchesNow(topic) {
   if (!topic) throw new Error('Type a topic to see what people search for it right now.');
   return cached(`sugg:${topic}`, async () => {
-    const seeds = [topic, `${topic} 2026`, `${topic} why`, `${topic} how`, `${topic} vs`, `is ${topic}`];
+    const words = topic.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w) && !/^(explainers?|videos?|animated|daily|students|stories|style)$/.test(w));
+    const core = topic.split(/\s+/).length <= 3 ? [topic] : [...new Set([words.slice(0, 2).join(' '), ...words.slice(0, 3)])].filter(Boolean);
+    const seeds = core.flatMap((c) => [c, `${c} why`, `${c} how`, `${c} vs`]).slice(0, 10);
     const seen = new Set(); const out = [];
     for (const s of seeds) { try { for (const t of await suggest(s, S.settings.lang || 'en')) { const k = t.toLowerCase(); if (!seen.has(k) && k !== topic.toLowerCase()) { seen.add(k); out.push({ src: 'search', title: t, url: `https://www.youtube.com/results?search_query=${encodeURIComponent(t)}` }); } } } catch {} }
-    return out.slice(0, 40);
+    return out.filter((o) => SAFE(o.title)).slice(0, 40);
   });
 }
 
@@ -105,7 +107,9 @@ export const LINKS = (geo) => [
 ];
 
 // The words that show up most in what is trending: a quick read of today's topics.
-const STOP = new Set('the a an and or of to in on for with is are was at by from this that how why what i you my your it its we our new vs official video full episode shorts short live part 2025 2026 2027'.split(' '));
+const STOP = new Set('the a an and or of to in on for with is are was at by from this that how why what i you my your it its we our new vs official video full episode shorts short live part 2025 2026 2027 ask tell show hn using have has had where when who will into more than they their them been just like make does here there over under not can can\'t don\'t about after before one two all any some most other only also very much many our out up down off film series song season'.split(' '));
+// Adult or explicit pages are left out of every list.
+export const SAFE = (t) => !/\b(porn|xxx|xnxx|xvideos|xhamster|pornhub|onlyfans|hentai|nude|nudity|sex tape|erotic|camgirl|chaturbate)\b|^\.xxx$/i.test(String(t || ''));
 export function hotWords(items, n = 12) {
   const count = new Map();
   for (const it of items) {
