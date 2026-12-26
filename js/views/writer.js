@@ -110,7 +110,7 @@ function draw(main, v) {
       <select id="tpl" style="width:auto"><option value="">Template…</option>${Object.keys(SCRIPT_TEMPLATES).map((k) => `<option value="${k}">${{ long: 'Long video (8 min)', short: 'Short (30-50 s)', dawn: 'Daily Dawn recap (60 s)', sleep: 'Sleep documentary', story: 'Business story, two friends (8 min)', storyShort: 'Business Short, two friends (40 s)', compare: 'Size comparison (3D)' }[k] || k}</option>`).join('')}</select>
       <button id="hook">Hooks</button><button id="snip">Snippets</button><button id="prompter">Teleprompter</button>
       ${aiReady() ? '<button id="ai">Draft with AI</button>' : '<a class="btn ghost" href="#tools" title="Connect a free AI tool such as Gemini or Groq to draft scripts">Connect AI to draft</a>'}
-      <button id="listen">Listen</button><button id="copyscript" title="Copy the whole script as text">Copy script</button>
+      <button id="listen">Listen</button><button id="copyscript" title="Copy the whole script as text">Copy script</button><button id="dupv" title="A new video with the same script, to try another angle or brand">Make a copy</button>
     </div>
     <datalist id="cn"></datalist>
     <div id="scenes">${v.scenes.map((s, i) => sceneRow(s, i, v)).join('') || '<div class="empty">No scenes yet. Pick a template, paste a script, or add a scene.</div>'}</div>
@@ -240,6 +240,12 @@ function bind(main, v) {
   // package tab
   main.addEventListener('click', async (e) => { const t = e.target.dataset.usetitle; if (t) { v.title = t; await persist(); $('#title').value = t; toast('Title set'); } });
   $('#aipack').onclick = async () => { try { const r = await draftPackage(v, channelOf(v)); v.titles = r.titles; v.description = r.description; v.tags = (r.tags || []).join(', '); v.pinned = r.pinned; v.thumbBrief = r.thumb; await persist(); refresh(); $$('#wtabs button')[1].click(); } catch (er) { toast('AI failed: ' + er.message, 6000); } };
+  $('#dupv').onclick = async () => {
+    const c = structuredClone(v); Object.assign(c, { id: uid('v_'), title: `${v.title || 'Untitled'} (copy)`, publishAt: '', posts: [], stage: v.stage === 'published' || v.stage === 'scheduled' || v.stage === 'ready' ? 'edit' : v.stage, created: Date.now() });
+    for (const k of ['ytId', 'exportBlobId', 'projectId', 'thumbBlobId', 'uploadedAt', 'planBatch']) delete c[k];
+    c.scenes = c.scenes.map((x) => ({ ...x, id: uid('s_') }));
+    await save('videos', c); toast('Copy made: same script, not scheduled'); go('writer', c.id);
+  };
   $('#copyscript').onclick = async () => { await copyText(v.scenes.map((x) => x.vo).filter((t) => t.trim()).join('\n\n')); };
   $('#splitab') && ($('#splitab').onclick = async () => {
     const out = [];
