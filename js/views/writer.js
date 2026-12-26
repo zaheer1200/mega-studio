@@ -3,7 +3,7 @@
 // (titles, description with chapters, tags, thumbnail).
 import { $, $$, esc, uid, toast, modal, words, fmtTime, copyText, confirmBox, parseLocalDT, localDT } from '../util.js';
 import { S, save, remove, byId, channelOf, newVideo, STAGES, STAGE_LABEL } from '../store.js';
-import { SCRIPT_TEMPLATES, HOOKS, TITLE_PATTERNS, AI_WORDS, BANNED_OPENERS, DESCRIPTION_TEMPLATE, ROLES } from '../knowledge.js';
+import { SCRIPT_TEMPLATES, templateFor, HOOKS, TITLE_PATTERNS, AI_WORDS, BANNED_OPENERS, DESCRIPTION_TEMPLATE, ROLES } from '../knowledge.js';
 import { aiReady, draftScript, draftPackage } from '../ai.js';
 import { sceneSeconds, buildProject } from '../autobuild.js';
 import { speakToWav, durationOf, readAloud, stopReading, startRecording, stopRecording, isRecording, KOKORO_VOICES } from '../audio.js';
@@ -216,7 +216,7 @@ function bind(main, v) {
     if (pick) { if (!v.scenes.length) v.scenes.push({ id: uid('s_'), vo: '', visual: 'text', sfx: 'none' }); v.scenes[0].vo = pick + (v.scenes[0].vo ? ' ' + v.scenes[0].vo : ''); await persist(); refresh(); }
   };
   $('#ai') && ($('#ai').onclick = async () => {
-    const tplKey = /dawn/i.test(channelOf(v)?.name) ? 'dawn' : v.format === 'long' ? 'long' : 'short';
+    const tplKey = templateFor(channelOf(v), v.format);
     const b = $('#ai'); b.disabled = true; b.textContent = 'Writing…';
     try { const r = await draftScript(v, channelOf(v), tplKey); v.scenes = (r.scenes || []).map((s) => ({ id: uid('s_'), vo: s.vo || '', screen: s.screen || '', visual: s.visual || 'text', country: s.country || '', country2: s.country2 || '', sfx: s.sfx || 'none' })); v.titles = r.titles || v.titles; v.sources = r.sources; if (!v.title && v.titles?.[0]) v.title = v.titles[0]; v.stage = 'script'; await persist(); refresh(); toast('Draft ready. Read it, fix facts marked [check], and make it yours.'); }
     catch (e) { toast('AI draft failed: ' + e.message, 6000); b.disabled = false; b.textContent = 'Draft with AI'; }

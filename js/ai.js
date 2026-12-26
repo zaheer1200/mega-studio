@@ -79,9 +79,10 @@ const rules = () => HOUSE_RULES.map(([a, b]) => `- ${a}: ${b}`).join('\n');
 export async function draftScript(video, channel, templateKey) {
   const tpl = SCRIPT_TEMPLATES[templateKey] || SCRIPT_TEMPLATES[video.format === 'long' ? 'long' : 'short'];
   const words = video.format === 'long' ? 1150 : 110;
+  const talk = templateKey === 'story' ? '\nThis channel is two friends talking. Write each scene as a short exchange, every line starting with "A:" or "B:", one asking what the viewer wonders and one explaining.' : '';
   const sys = `You are the scriptwriter for the YouTube channel "${channel?.name}" (${channel?.niche}). Channel instructions: ${channel?.instructions}\nHouse rules:\n${rules()}\nWrite natural, plain spoken English with short sentences, numbers written as spoken, "you" voice. Avoid words like delve, tapestry, testament, realm, crucial, moreover. No greetings, no channel intro, no music cues. Check facts; mark any fact you are not sure of with [check].`;
   const prompt = `Write a ${video.format === 'long' ? 'long video (about 8 minutes)' : 'YouTube Short (35-50 seconds)'} script about: "${video.title || video.keyword}".\nAngle: ${video.angle || 'your best original angle'}. Target keyword: ${video.keyword || ''}.\nAbout ${words} words in total. Follow this structure, one scene per part (you may split long parts into several scenes of 1-3 sentences):\n${tpl.map(([n, d]) => `- ${n}: ${d}`).join('\n')}\nReturn JSON: {"scenes":[{"vo":"narration","screen":"1-4 big on-screen words","visual":"map|text|chapter|counter|image","country":"country name to show on the map, if any","country2":"second country for a route, if any","sfx":"whoosh|pop|thud|impact|ping|ticks|riser|soft|none"}],"titles":["10 titles under 60 characters"],"sources":["sources to check"]}`;
-  return parseJSON(await ask(prompt, { system: sys, json: true }));
+  return parseJSON(await ask(prompt + talk, { system: sys, json: true }));
 }
 export async function draftPackage(video, channel) {
   const vo = video.scenes.map((s) => s.vo).join(' ');
