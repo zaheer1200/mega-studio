@@ -326,3 +326,5 @@ label.row>input[type=checkbox],label.row>input[type=radio]{flex:none;margin-top:
 .swatch{width:38px;height:38px;min-height:0;border-radius:50%;padding:0;background:var(--sw);border:3px solid transparent}
 .swatch.on{border-color:var(--ink)}
 body.offline::after{content:'Offline: your work is saved, and posting waits until you are back online';position:fixed;left:50%;transform:translateX(-50%);top:8px;z-index:150;background:var(--bg3);border:1px solid var(--warn);color:var(--ink);font-size:12px;padding:5px 12px;border-radius:999px;pointer-events:none;max-width:92vw;text-align:center}
+.findbtn span{white-space:nowrap}
+.findbtn kbd{white-space:nowrap}

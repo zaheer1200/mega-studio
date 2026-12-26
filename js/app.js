@@ -52,7 +52,7 @@ const ico = (r) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const link = (r, cls = '') => `<a href="#${r}" data-r="${r}" class="${cls}">${ico(r)}<span>${LABEL[r] || r}</span></a>`;
 function drawNav() {
   const setupLeft = !S.settings.setupDone;
-  $('#nav').innerHTML = `<div class="brand"><i>▶</i>Mega Studio</div><a href="#" class="desk findbtn" id="findBtn">${ico('find')}<span>Find anything</span><kbd>Ctrl K</kbd></a>
+  $('#nav').innerHTML = `<div class="brand"><i>▶</i>Mega Studio</div><a href="#" class="desk findbtn" id="findBtn" title="Find anything (Ctrl K)">${ico('find')}<span>Find</span><kbd>Ctrl K</kbd></a>
     ${GROUPS.map(([g, rs]) => `${g ? `<div class="ngroup">${g}</div>` : ''}${rs.map((r) => link(r, PHONE.includes(r) ? 'ph' : 'desk')).join('')}`).join('')}
     <div class="sp desk"></div>${setupLeft ? `<a href="#setup" data-r="setup" class="desk setup-cta">${ico('setup')}<span>Finish setup</span></a>` : ''}${link('settings', 'desk')}
     <a href="#" class="ph" id="moreBtn" data-r="more">${ico('more')}<span>More</span></a>`;

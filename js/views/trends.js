@@ -73,7 +73,7 @@ export async function render(main) {
   const wordsHtml = words.length > 2 ? `<div class="hotwords"><span class="dim small">Words showing up most:</span>${words.map((w) => `<button class="chip" data-word="${esc(w)}">${esc(w)}</button>`).join('')}</div>` : '';
   $('#tlist').innerHTML = wordsHtml + items.map((it, i) => `<div class="trow">
     ${it.thumb ? `<img src="${esc(it.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div class="tnum">${i + 1}</div>`}
-    <div class="sp"><a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" class="ttl">${esc(it.title)}</a>
+    <div class="sp"><a href="${esc(/^https?:\/\//.test(it.url || '') ? it.url : '#')}" target="_blank" rel="noopener noreferrer" class="ttl">${esc(it.title)}</a>
       <div class="dim small">${[it.by, it.views != null ? metric(it) : '', it.outlier ? `<b class="ok">${it.outlier.toFixed(1)}× channel average</b>` : '', it.when ? ago(it.when) : ''].filter(Boolean).map((x) => x.startsWith('<') ? x : esc(x)).join(' · ')}</div>
       ${it.perDay ? `<div class="heat"><span style="width:${Math.max(4, Math.round(100 * Math.sqrt(it.perDay / max)))}%"></span></div>` : ''}</div>
     <div class="tbtns"><button class="sm pri" data-make="${i}">Make a video</button><button class="sm ghost" data-idea="${i}">Save idea</button></div></div>`).join('');
