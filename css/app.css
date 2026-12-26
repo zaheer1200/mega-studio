@@ -343,3 +343,4 @@ body.offline::after{content:'Offline: your work is saved, and posting waits unti
 .kanban .col.drop{outline:2px dashed var(--accent);outline-offset:-4px}.vcard.dragging{opacity:.45}
 .cal .slot.drop{outline:2px dashed var(--accent);outline-offset:-2px}.cal .slot[data-move]{cursor:grab}
 .cal .slot.free.past{opacity:.35}
+@media(max-width:620px){.view-head>.sp{display:none}.view-head>div:first-child{flex-basis:100%}}
