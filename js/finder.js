@@ -14,6 +14,7 @@ export function openFinder(routes, go) {
     { kind: 'Do', label: 'New video', go: () => go('writer', 'new') },
     { kind: 'Do', label: 'Add an idea', go: () => go('ideas') },
     { kind: 'Do', label: 'Plan the week', sub: 'fill free posting times with your best ideas', go: () => go('queue', 'plan') },
+    { kind: 'Do', label: 'Make written videos', sub: 'voices, video and file for every finished script', go: () => go('queue', 'up') },
     { kind: 'Do', label: 'Answer comments', sub: 'Analytics, Comments', go: () => go('analytics') },
     { kind: 'Do', label: 'Free up space', sub: 'Queue, Upload log', go: () => go('queue', 'log') },
     { kind: 'Do', label: 'Turn on sync', sub: 'phone and computer', go: () => go('settings') },

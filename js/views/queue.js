@@ -117,12 +117,31 @@ function calendar(el, main) {
     else { const x = byId('videos', pick); x.publishAt = at; await save('videos', x); render(main); }
   };
 }
+// Videos whose every scene has words, with no unchecked facts, that have not been made into a file yet.
+const writtenNotMade = () => S.videos.filter((v) => ['script', 'voice', 'edit'].includes(v.stage) && !v.exportBlobId && v.scenes.length && v.scenes.every((x) => (x.vo || '').trim()) && !v.scenes.some((x) => /\[(check|year|date)\]/i.test(x.vo)));
+async function finishWritten(main) {
+  const list = writtenNotMade(); if (!list.length) return;
+  if (!(await confirmBox(`Make ${list.length} video${list.length > 1 ? 's' : ''}?`, `<p>For each one: any missing voices, then the video, then its file. Nothing is uploaded.</p><ul>${list.map((v) => `<li>${esc(v.title || '(untitled)')} <span class="dim">· ${esc(channelOf(v)?.name || '')}</span></li>`).join('')}</ul>`, 'Start'))) return;
+  const wrap = document.createElement('div'); wrap.className = 'modal-wrap'; wrap.innerHTML = '<div class="modal"><h2>Making videos</h2><div class="bar" style="height:12px"><i id="fb" style="width:0%"></i></div><pre id="fl" style="max-height:300px;overflow:auto"></pre></div>'; document.body.appendChild(wrap);
+  const say = (t) => { $('#fl', wrap).textContent += t + '\n'; }; const { voiceFor } = await import('./writer.js'); let k = 0;
+  for (const v of list) { const ch = channelOf(v); say(`${ch?.name || ''}: ${v.title || 'untitled'}`);
+    try { const need = v.scenes.filter((x) => !x.voiceBlobId || x.voiceStale); if (need.length) { await voiceFor(need, v); await save('videos', v); say('  voices made'); }
+      const p = await buildProject(v, ch); await save('projects', p); v.projectId = p.id; say('  video built');
+      const res = await exportVideo(p, { onProgress: (e) => ($('#fb', wrap).style.width = Math.round((k + e.p) / list.length * 100) + '%') });
+      const id = uid('x_'); await blobSet(id, res.blob); v.exportBlobId = id; v.exportMeta = { size: res.blob.size, ext: res.ext, container: res.container, vcodec: res.vcodec, acodec: res.acodec, w: res.w, h: res.h, dur: res.dur, at: Date.now() }; v.stage = 'thumbnail'; await save('videos', v); say(`  file ready (${fmtBytes(res.blob.size)})`);
+    } catch (e) { say('  stopped: ' + e.message); }
+    k++; $('#fb', wrap).style.width = Math.round(k / list.length * 100) + '%'; }
+  say('Done. Watch each one, add a thumbnail, then upload from here.');
+  const close = document.createElement('button'); close.className = 'pri'; close.textContent = 'Close'; close.onclick = () => { wrap.remove(); render(main); }; $('.modal', wrap).appendChild(close);
+}
 function uploads(el, main) {
   const ready = S.videos.filter((v) => ['ready', 'thumbnail', 'edit'].includes(v.stage) && v.exportBlobId && channelOf(v)?.yt !== false).sort((a, b) => (a.publishAt || '9').localeCompare(b.publishAt || '9'));
   const today = S.settings.uploadsToday.date === localDate() ? S.settings.uploadsToday.n : 0;
-  el.innerHTML = `<div class="row" style="margin-bottom:10px"><span class="pill">Uploaded today: ${today}</span><span class="dim" style="font-size:13px">Google sets a daily upload limit for each Cloud project; the Cloud console shows yours.</span><span class="sp"></span>${ready.length > 1 ? `<button class="pri" id="all">Upload all ${ready.length}…</button>` : ''}</div>
+  const written = writtenNotMade();
+  el.innerHTML = `${written.length ? `<div class="card install-card"><div class="sp"><b>${written.length} written video${written.length > 1 ? 's are' : ' is'} ready to be made</b><div class="dim small">Voices, the video and its file, one after another, on this device. Keep the app open while it works.</div></div><button id="finish" class="pri">Make ${written.length > 1 ? 'them' : 'it'}</button></div>` : ''}<div class="row" style="margin-bottom:10px"><span class="pill">Uploaded today: ${today}</span><span class="dim" style="font-size:13px">Google sets a daily upload limit for each Cloud project; the Cloud console shows yours.</span><span class="sp"></span>${ready.length > 1 ? `<button class="pri" id="all">Upload all ${ready.length}…</button>` : ''}</div>
   ${(() => { const other = S.videos.filter((v) => v.exportBlobId && channelOf(v)?.yt === false && !['published'].includes(v.stage)); return other.length ? `<p class="dim" style="font-size:13px">${other.length} finished video${other.length > 1 ? 's are' : ' is'} for brands with no YouTube channel; they post from the Other accounts tab.</p>` : ''; })()}
   ${ready.length ? `<div class="grid">${ready.map((v) => { const ch = channelOf(v); return `<div class="card"><h3 style="margin-top:0">${esc(v.title || '(untitled)')}</h3><p class="dim">${esc(ch?.name)} · ${v.format === 'long' ? 'Long' : 'Short'} · ${fmtTime(v.exportMeta?.dur || 0)} · ${fmtBytes(v.exportMeta?.size || 0)}<br>${v.publishAt ? 'Scheduled for ' + parseLocalDT(v.publishAt).toLocaleString() : 'Publishes as ' + v.privacy + ' on upload'}<br>${v.thumbBlobId ? 'Thumbnail ready' : 'No thumbnail yet'} · ${tokenFor(ch?.id) ? 'Signed in' : 'Sign-in needed'}</p><div class="row"><button class="pri sm" data-up="${v.id}">Check and upload</button><button class="sm" data-dl="${v.id}">Save file</button><button class="sm" data-ed="${v.id}">Edit</button></div></div>`; }).join('')}</div>` : '<div class="empty">No exported videos waiting. Export a video in the Studio and it appears here.</div>'}`;
+  $('#finish') && ($('#finish').onclick = () => finishWritten(main));
   el.onclick = async (e) => {
     const d = e.target.dataset;
     if (d.up) { await uploadOne(byId('videos', d.up)); render(main); }

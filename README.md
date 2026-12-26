@@ -109,6 +109,8 @@ Brands without a YouTube channel (like an Instagram page) are supported: untick 
 - **Drawn friends**: no pictures yet? Brands > Edit > Two friends: names and pictures > Use two simple drawn friends. The app draws two original cartoon friends in your brand colour, free to use. Their mouths move while they talk.
 - **[check] marks**: put [check] after any fact you still need to verify. The voice and captions skip it, the Writer shows it in red, Upload warns you, and Upload all skips that video.
 - **Two-friends captions**: friend B's words light up in blue, friend A's in your caption colour.
+- **Make written videos**: Queue > Ready to upload makes every finished script into a file in one go: missing voices, the video, then the file. Nothing is uploaded until you press Upload.
+- **Week goal**: Home shows videos ready for this Monday to Sunday against your brands' daily targets.
 - **Look**: pick the accent colour in Settings.
 - **Find anything**: Ctrl+K or / on a computer, Find in the phone's More sheet.
 - **Editable posts after scheduling**: Queue > Other accounts. Edit the caption, time or file, approve, hold or cancel any post until it goes out.
