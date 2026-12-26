@@ -5,7 +5,7 @@
 import { newProject, newClip, makeCaptionItems } from './engine.js';
 import { fitCamera, findCountry, loadMap } from './map.js';
 import { S } from './store.js';
-import { words, spokenText } from './util.js';
+import { words, spokenText, uid } from './util.js';
 
 export function sceneSeconds(sc, format) {
   if (sc.voiceDur) return sc.voiceDur + 0.15;
@@ -56,7 +56,7 @@ export async function buildProject(video, channel, { captions = video.format !==
 
   const textY = fmt === 'short' ? H * 0.2 : H * 0.8;
   // Two-friends pictures: the brand's picture of friend A or B appears while a scene that starts with A: or B: plays.
-  const pics = {}; for (const k of ['A', 'B']) { const id = br['char' + k]; if (id) { const { blobGet } = await import('./db.js'); if (await blobGet(id).catch(() => null)) pics[k] = id; } }
+  const pics = {}; for (const k of ['A', 'B', 'Ao', 'Bo']) { const id = br['char' + k]; if (id) { const { blobGet } = await import('./db.js'); if (await blobGet(id).catch(() => null)) pics[k] = id; } }
   let chapter = 0;
   video.scenes.forEach((sc, i) => {
     const { t0, dur } = times[i]; const vis = sc.visual || 'text';
@@ -82,7 +82,11 @@ export async function buildProject(video, channel, { captions = video.format !==
     if (who && pics[who]) { const fc = newClip('image', p, { start: t0, dur, name: `Friend ${who}`, blobId: pics[who], fit: 'contain', props: fmt === 'short' ? { x: W * (who === 'A' ? 0.28 : 0.72), y: H * 0.46, scale: 0.5 } : { x: W * (who === 'A' ? 0.15 : 0.85), y: H * 0.66, scale: 0.6 }, anim: { in: { type: 'pop', dur: 0.25 }, out: { type: 'fade', dur: 0.15 } } });
       // A gentle bob while the friend talks, so the picture feels alive.
       const y0 = fc.props.y, amp = H * 0.006; fc.kf.y = []; for (let t = 0, i = 0; t <= dur + 0.01; t += 0.45, i++) fc.kf.y.push({ t: +t.toFixed(3), v: i % 2 ? y0 - amp : y0, e: 'inOut' });
-      T('Media').clips.push(fc); }
+      T('Media').clips.push(fc);
+      // Drawn friends also have an open-mouth picture: it flickers on top while they talk.
+      if (pics[who + 'o']) { const oc = structuredClone(fc); oc.id = uid('c_'); oc.name = `Friend ${who} talking`; oc.blobId = pics[who + 'o']; oc.kf.opacity = [{ t: 0, v: 0, e: 'hold' }];
+        let i = 0; for (let t = 0.25; t < dur - 0.2; t += 0.12 + ((i * 37) % 5) * 0.02, i++) oc.kf.opacity.push({ t: +t.toFixed(3), v: i % 2 ? 0 : 1, e: 'hold' });
+        oc.kf.opacity.push({ t: +Math.max(0.3, dur - 0.15).toFixed(3), v: 0, e: 'hold' }); oc.props.opacity = 0; T('Media').clips.push(oc); } }
     if (sc.voiceBlobId) T('Voice').clips.push(newClip('voice', p, { start: t0, dur: sc.voiceDur, blobId: sc.voiceBlobId, name: `Voice ${i + 1}`, text: spokenText(sc.vo) }));
     else if (sc.vo) T('Voice').clips.push(newClip('voice', p, { start: t0, dur: dur - 0.15, name: `Voice ${i + 1} (needs audio)`, text: spokenText(sc.vo) }));
   });

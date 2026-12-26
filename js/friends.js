@@ -1,7 +1,7 @@
 // Two simple, original cartoon friends drawn in the app, for brands that have no pictures yet.
 // Each is a PNG with a clear background, sized like a half-body portrait.
 const INK = '#1b1b1b';
-function friend(kind, shirt) {
+function friend(kind, shirt, open = false) {
   const c = document.createElement('canvas'); c.width = 400; c.height = 520; const x = c.getContext('2d');
   x.lineWidth = 7; x.strokeStyle = INK; x.lineJoin = 'round'; x.lineCap = 'round';
   const skin = kind === 'A' ? '#f2c38f' : '#b97a4f', hair = kind === 'A' ? '#3b2a20' : '#151515';
@@ -27,11 +27,13 @@ function friend(kind, shirt) {
   x.lineWidth = 7; for (const [a, b] of [[138, 170], [218, 170]]) { x.beginPath(); x.moveTo(a, b + (kind === 'A' ? 2 : 6)); x.quadraticCurveTo(a + 22, b - 8, a + 44, b + 2); x.stroke(); }
   // nose and smile
   x.lineWidth = 5; x.beginPath(); x.moveTo(200, 222); x.quadraticCurveTo(192, 248, 206, 250); x.stroke();
-  x.lineWidth = 7; x.fillStyle = '#7a1f1f'; x.beginPath(); x.moveTo(158, 272); x.quadraticCurveTo(200, kind === 'A' ? 312 : 304, 242, 272); x.closePath(); x.fill(); x.stroke();
+  x.lineWidth = 7; x.fillStyle = '#7a1f1f';
+  if (open) { x.beginPath(); x.ellipse(200, 284, 30, 24, 0, 0, 7); x.fill(); x.stroke(); x.fillStyle = '#e86a6a'; x.beginPath(); x.ellipse(200, 296, 16, 8, 0, 0, 7); x.fill(); }
+  else { x.beginPath(); x.moveTo(158, 272); x.quadraticCurveTo(200, kind === 'A' ? 312 : 304, 242, 272); x.closePath(); x.fill(); x.stroke(); }
   // cheeks
   x.fillStyle = 'rgba(255,110,110,.35)'; for (const ex of [130, 270]) { x.beginPath(); x.ellipse(ex, 255, 18, 11, 0, 0, 7); x.fill(); }
   return new Promise((res) => c.toBlob(res, 'image/png'));
 }
 export async function drawnFriends(accent = '#22c55e') {
-  return { A: await friend('A', accent), B: await friend('B', '#3b82f6') };
+  return { A: await friend('A', accent), B: await friend('B', '#3b82f6'), Ao: await friend('A', accent, true), Bo: await friend('B', '#3b82f6', true) };
 }
