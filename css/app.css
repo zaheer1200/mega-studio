@@ -253,6 +253,7 @@ details.card>summary{color:var(--ink)}
 .postedit .note{margin-top:0}
 @media(max-width:620px){.postcard{flex-wrap:wrap}.postcard .pbtns{max-width:none;width:100%;justify-content:stretch}.postcard .pbtns button{flex:1}}
 .install-card{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.install-card>.sp{flex:1 1 240px}
 /* Trends */
 .trendbar{display:flex;flex-direction:column;gap:10px}
 .trendbar .row.wrap{flex-wrap:wrap}

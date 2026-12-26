@@ -15,7 +15,7 @@ export async function render(main, arg) {
   const draw = () => {
     const checks = setupChecks(); const done = checks.filter((c) => c.done).length;
     main.innerHTML = `<div class="wiz">
-      <aside class="wiz-side"><div class="wiz-title">Set up Mega Studio</div><div class="wiz-prog"><i style="width:${Math.round(done / checks.length * 100)}%"></i></div><small class="dim">${done} of ${checks.length} done</small>
+      <aside class="wiz-side"><div class="wiz-title">Set up Mega Studio</div><div class="wiz-prog"><i style="width:${Math.round(done / checks.length * 100)}%"></i></div><small class="dim">${done} of ${checks.length} things ready</small>
         <ol>${STEPS.map((t, i) => `<li class="${i === step ? 'on' : ''} ${i < step ? 'past' : ''}" data-step="${i}"><span>${i + 1}</span>${esc(t)}</li>`).join('')}</ol>
         <button class="ghost sm" id="wclose">Close the guide</button></aside>
       <section class="wiz-body"><div class="wiz-count dim">Step ${step + 1} of ${STEPS.length}</div><div id="wpane"></div>

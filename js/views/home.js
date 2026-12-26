@@ -1,5 +1,5 @@
 // Home: what to do today, setup progress, quick actions, every brand's schedule and the payout bar.
-import { esc, localDate, parseLocalDT } from '../util.js';
+import { esc, localDate, localDT, parseLocalDT } from '../util.js';
 import { S, channelOf, STAGE_LABEL } from '../store.js';
 import { YPP, TIPS } from '../knowledge.js';
 import { go } from '../app.js';
@@ -7,6 +7,13 @@ const slotsOn = (ch, day, format) => (ch.slots?.[format === 'long' ? 'long' : 's
 import { dueNow, allPosts } from '../platforms.js';
 import { setupChecks, pmark } from './connect.js';
 
+// The idea to use next for a brand: highest priority first, then the best demand score, matching the slot's format when possible.
+const topIdea = (chId, format) => {
+  const left = S.ideas.filter((i) => i.channelId === chId && !i.used);
+  const rank = (i) => (i.priority || 0) * 1000 + (i.demand?.score || 0);
+  const same = left.filter((i) => (i.format || 'short') === format);
+  return (same.length ? same : left).sort((a, b) => rank(b) - rank(a))[0];
+};
 const hello = (h) => (h < 5 ? 'Working late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening');
 
 export async function render(main) {
@@ -27,7 +34,7 @@ export async function render(main) {
   main.innerHTML = `
   <div class="hero"><div><p class="dim">${now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${hello(now.getHours())}</h1></div><span class="sp"></span>
     <button class="pri lg" data-go="ideas">+ New video</button><button class="lg" data-go="queue">Open the queue</button></div>
-  ${[() => (S.settings.seenNews !== 'dec27' ? `<div class="card install-card news"><div class="sp"><b>New in Mega Studio</b><div class="dim small">Trends shows what is viral now. AI and add-ons connects any AI tool. Sync keeps your phone and computer the same. Posts stay editable after scheduling. Press Ctrl K (or Find in More) to find anything.</div></div><a class="btn" href="#trends">See Trends</a><button class="ghost sm" id="newsx">Got it</button></div>` : ''), () => (left.length && !S.settings.setupDone ? `<div class="card setup-card"><div class="ring" style="--p:${Math.round((checks.length - left.length) / checks.length * 100)}"><b>${checks.length - left.length}/${checks.length}</b></div><div class="sp"><h3>Finish setting up</h3><p class="dim">Next: ${esc(left[0].label)}</p></div><button class="pri" data-go="setup-${left[0].step}">Continue</button></div>` : ''), () => (S.videos.length + S.ideas.length > 3 && Date.now() - (S.settings.lastBackup || 0) > 7 * 864e5 ? `<div class="card install-card"><div class="sp"><b>Save a backup of your work</b><div class="dim small">${S.settings.lastBackup ? 'Last one was ' + Math.round((Date.now() - S.settings.lastBackup) / 864e5) + ' days ago.' : 'You have not saved one yet.'} It keeps scripts, ideas and plans safe if this device is lost.</div></div><a class="btn" href="#settings">Back up</a></div>` : ''), () => (matchMedia('(display-mode: standalone)').matches || S.settings.hideInstall ? '' : `<div class="card install-card"><div class="sp"><h3 style="margin:0">Install Mega Studio on this phone or computer</h3><p class="dim small" style="margin:4px 0 0">${window.__install ? 'One tap adds it to your home screen. It opens full screen and works offline.' : /iPhone|iPad/.test(navigator.userAgent) ? 'In Safari, tap Share, then Add to Home Screen.' : 'In Chrome, open the menu (three dots), then Install app or Add to Home screen.'}</p></div>${window.__install ? '<button class="pri" id="inst">Install</button>' : ''}<button class="ghost sm" id="instx">Hide</button></div>`)].map((f) => f()).find(Boolean) || ''}
+  ${[() => (S.settings.seenNews !== 'dec27b' ? `<div class="card install-card news"><div class="sp"><b>New in Mega Studio</b><div class="dim small">Trends now has News from the last 24 hours. On each brand below, Use top idea fills a free posting time with your best idea in one press. Sync keeps your phone and computer the same, and Ctrl K (or Find in More) finds anything.</div></div><a class="btn" href="#trends">See Trends</a><button class="ghost sm" id="newsx">Got it</button></div>` : ''), () => (left.length && !S.settings.setupDone ? `<div class="card setup-card"><div class="ring" style="--p:${Math.round((checks.length - left.length) / checks.length * 100)}"><b>${checks.length - left.length}/${checks.length}</b></div><div class="sp"><h3>Finish setting up</h3><p class="dim">Next: ${esc(left[0].label)}</p></div><button class="pri" data-go="setup-${left[0].step}">Continue</button></div>` : ''), () => (S.videos.length + S.ideas.length > 3 && Date.now() - (S.settings.lastBackup || 0) > 7 * 864e5 ? `<div class="card install-card"><div class="sp"><b>Save a backup of your work</b><div class="dim small">${S.settings.lastBackup ? 'Last one was ' + Math.round((Date.now() - S.settings.lastBackup) / 864e5) + ' days ago.' : 'You have not saved one yet.'} It keeps scripts, ideas and plans safe if this device is lost.</div></div><a class="btn" href="#settings">Back up</a></div>` : ''), () => (matchMedia('(display-mode: standalone)').matches || S.settings.hideInstall ? '' : `<div class="card install-card"><div class="sp"><h3 style="margin:0">Install Mega Studio on this phone or computer</h3><p class="dim small" style="margin:4px 0 0">${window.__install ? 'One tap adds it to your home screen. It opens full screen and works offline.' : /iPhone|iPad/.test(navigator.userAgent) ? 'In Safari, tap Share, then Add to Home Screen.' : 'In Chrome, open the menu (three dots), then Install app or Add to Home screen.'}</p></div>${window.__install ? '<button class="pri" id="inst">Install</button>' : ''}<button class="ghost sm" id="instx">Hide</button></div>`)].map((f) => f()).find(Boolean) || ''}
   <div class="stats">
     <div class="stat"><span>In progress</span><b>${open.length}</b></div>
     <div class="stat"><span>Scheduled this week</span><b>${scheduled}</b></div>
@@ -45,7 +52,7 @@ export async function render(main) {
     const st = ch.stats || {}; const pct = (a, b) => Math.min(100, (a || 0) / b * 100);
     return `<div class="card bcard" style="--bc:${esc(ch.color)}"><div class="row"><h3>${esc(ch.name)}</h3><span class="sp"></span><span class="marks">${yt ? pmark('youtube', 22) : ''}${accs.map((a) => pmark(a.platform, 22)).join('')}</span></div>
       <p class="dim small">${esc(ch.niche)}</p>
-      ${slots.map(([s, f]) => { const v = vids.find((x) => parseLocalDT(x.publishAt).getTime() === s.getTime()); return `<div class="slotrow"><b>${s.toTimeString().slice(0, 5)}</b><span class="dim">${f}</span><span class="sp"></span>${v ? `<a href="#writer-${v.id}">${esc(v.title || '(untitled)')}</a> <span class="pill">${STAGE_LABEL[v.stage]}</span>` : '<span class="mute">Free</span>'}</div>`; }).join('') || '<p class="dim small">No posting time set.</p>'}
+      ${slots.map(([s, f]) => { const v = vids.find((x) => parseLocalDT(x.publishAt).getTime() === s.getTime()); return `<div class="slotrow"><b>${s.toTimeString().slice(0, 5)}</b><span class="dim">${f}</span><span class="sp"></span>${v ? `<a href="#writer-${v.id}">${esc(v.title || '(untitled)')}</a> <span class="pill">${STAGE_LABEL[v.stage]}</span>` : s > now && topIdea(ch.id, f === 'Long video' ? 'long' : 'short') ? `<button class="sm" data-fill="${ch.id}|${localDT(s)}|${f === 'Long video' ? 'long' : 'short'}" title="${esc(topIdea(ch.id, f === 'Long video' ? 'long' : 'short').idea)}">Use top idea</button>` : '<span class="mute">Free</span>'}</div>`; }).join('') || '<p class="dim small">No posting time set.</p>'}
       ${yt ? `<details class="payout"><summary>YouTube payout progress</summary>
         <div class="pbar"><span>Subscribers ${(st.subs || 0).toLocaleString()} / ${bar.subs.toLocaleString()}</span><div class="bar"><i style="width:${pct(st.subs, bar.subs)}%"></i></div></div>
         <div class="pbar"><span>Watch hours ${(st.hours || 0).toLocaleString()} / ${bar.hours.toLocaleString()}</span><div class="bar"><i style="width:${pct(st.hours, bar.hours)}%;background:var(--acc2)"></i></div></div>
@@ -58,9 +65,19 @@ export async function render(main) {
   <div class="card tip"><span class="pill">${esc(tip[0])}</span><p>${esc(tip[1])}</p></div>`;
   main.querySelector('#inst') && (main.querySelector('#inst').onclick = async () => { await window.__install.prompt(); });
   main.querySelector('#instx') && (main.querySelector('#instx').onclick = async () => { S.settings.hideInstall = true; const { saveSettings } = await import('../store.js'); await saveSettings(); render(main); });
-  main.querySelector('#newsx') && (main.querySelector('#newsx').onclick = async () => { S.settings.seenNews = 'dec27'; const { saveSettings } = await import('../store.js'); await saveSettings(); render(main); });
+  main.querySelector('#newsx') && (main.querySelector('#newsx').onclick = async () => { S.settings.seenNews = 'dec27b'; const { saveSettings } = await import('../store.js'); await saveSettings(); render(main); });
   main.onclick = (e) => {
     const g = e.target.closest('[data-go]'); if (g) { const [r, a] = g.dataset.go.split('-'); go(r, a); return; }
-    const v = e.target.closest('[data-v]'); if (v) go('writer', v.dataset.v);
+    const v = e.target.closest('[data-v]'); if (v) { go('writer', v.dataset.v); return; }
+    const f = e.target.closest('[data-fill]'); if (f) fill(...f.dataset.fill.split('|'));
   };
+}
+
+// One press: the brand's best unused idea becomes a video planned for that slot, and the Writer opens.
+async function fill(chId, at, format) {
+  const i = topIdea(chId, format); if (!i) return;
+  const { save, newVideo } = await import('../store.js');
+  const v = newVideo({ channelId: chId, title: i.idea, keyword: i.keyword || '', angle: i.angle || '', format: i.format || format, stage: 'script', publishAt: at, notes: i.demand ? `Demand score ${i.demand.score} when checked.` : '' });
+  await save('videos', v); i.used = v.id; await save('ideas', i);
+  go('writer', v.id);
 }
