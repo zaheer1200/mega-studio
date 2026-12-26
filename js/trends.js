@@ -123,18 +123,20 @@ export function hotWords(items, n = 12) {
 export async function newsNow(topic, geo) {
   const words = String(topic || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w) && !/^(explainers?|videos?|animated|daily|students|stories|style|recap|highlights)$/.test(w)).slice(0, 3);
   if (!words.length) throw new Error('Type a topic to see the news on it from the last 24 hours.');
-  const country = (COUNTRIES.find(([k]) => k === geo)?.[1] || '').toLowerCase().replace(/[^a-z]/g, '');
-  const q = (cty) => `(${words.join(' OR ')}) sourcelang:english${cty ? ' sourcecountry:' + cty : ''}`;
-  return cached(`news:${geo}:${words.join(' ')}`, async () => {
-    for (const cty of [country, '']) {
-      const r = await fetch(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(q(cty))}&mode=artlist&maxrecords=60&format=json&sort=hybridrel&timespan=24h`).catch(() => null);
-      if (!r?.ok) continue;
-      const j = await r.json().catch(() => ({}));
+  const q = `(${words.join(' OR ')}) sourcelang:english`;
+  return cached(`news:${words.join(' ')}`, async () => {
+    // One request only: the free index allows about one every five seconds.
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
+    const r = await fetch(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(q)}&mode=artlist&maxrecords=60&format=json&sort=hybridrel&timespan=24h`, { signal: ctl.signal }).catch(() => null);
+    clearTimeout(t);
+    const j = r?.ok ? await r.json().catch(() => null) : null;
+    if (j) {
       const seen = new Set();
       const list = (j.articles || []).filter((a) => SAFE(a.title) && /^https?:/.test(a.url) && !seen.has(a.title.toLowerCase()) && seen.add(a.title.toLowerCase()))
         .map((a) => ({ src: 'news', title: a.title, by: a.domain, url: a.url, thumb: /^https:/.test(a.socialimage || '') ? a.socialimage : '', when: a.seendate ? a.seendate.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/, '$1-$2-$3T$4:$5:$6Z') : '' }));
       if (list.length) return list.slice(0, 40);
+      if (Array.isArray(j.articles)) return [];
     }
-    throw new Error('The news index did not answer this time. Try again in a minute, or open Google News for this topic.');
+    throw new Error('The free news index did not answer this time. Try again in a minute, or open Google News below.');
   }, 20);
 }

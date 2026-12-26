@@ -38,7 +38,7 @@ export async function render(main) {
       <label class="fld" style="flex:2;min-width:200px">Reddit communities<input id="tr" value="${esc(st.subs)}" placeholder="MapPorn, geography"></label></div></details>
   </div>
   <p class="dim small" id="tdesc">${esc(SOURCES.find(([k]) => k === st.src)[2])}</p>
-  ${needsKey ? `<div class="card" style="border-color:var(--warn)"><b>To see YouTube trends, sign in to YouTube once on <a href="#connect">Connect</a></b> (Continue with Google), or add a free API key there. Searches now, Reddit, Wikipedia and Tech news work without it.${S.settings.oauthClientId ? ' <button class="sm pri" id="tsign">Sign in with Google</button>' : ''}</div>` : '<div id="tlist" class="list"><p class="dim">Loading…</p></div>'}
+  ${needsKey ? `<div class="card" style="border-color:var(--warn)"><b>To see YouTube trends, sign in to YouTube once on <a href="#connect">Connect</a></b> (Continue with Google), or add a free API key there. Searches now, News, Reddit, Wikipedia and Tech news work without it.${S.settings.oauthClientId ? ' <button class="sm pri" id="tsign">Sign in with Google</button>' : ''}</div>` : '<div id="tlist" class="list"><p class="dim">Loading…</p></div>'}
   <div class="card" style="margin-top:16px"><h3 style="margin-top:0">Also check</h3><div class="list">${LINKS(st.geo).map(([n, u, d]) => `<div class="litem"><div class="sp"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer"><b>${esc(n)}</b></a><div class="dim small">${esc(d)}</div></div></div>`).join('')}</div></div>`;
 
   const rerender = () => render(main);
@@ -67,7 +67,7 @@ export async function render(main) {
     })[st.src]();
   } catch (e) {
     if (!listEl.isConnected || st.src !== mySrc) return;
-    $('#tlist').innerHTML = `<div class="card"><p style="margin:0">${esc(e.message)}</p>${st.src === 'reddit' ? `<p class="small" style="margin:8px 0 0"><a href="https://www.reddit.com/r/${esc(st.subs.split(/[\s,]+/).join('+'))}/hot" target="_blank" rel="noopener noreferrer">Open these communities on Reddit</a></p>` : ''}</div>`;
+    $('#tlist').innerHTML = `<div class="card"><p style="margin:0">${esc(e.message)}</p>${st.src === 'news' ? `<p class="small" style="margin:8px 0 0"><a href="https://news.google.com/search?q=${encodeURIComponent(st.topic || preset.news || brand?.name || '')}&hl=en-${esc(st.geo)}&gl=${esc(st.geo)}" target="_blank" rel="noopener noreferrer">Open this topic on Google News</a></p>` : ''}${st.src === 'reddit' ? `<p class="small" style="margin:8px 0 0"><a href="https://www.reddit.com/r/${esc(st.subs.split(/[\s,]+/).join('+'))}/hot" target="_blank" rel="noopener noreferrer">Open these communities on Reddit</a></p>` : ''}</div>`;
     return;
   }
   if (!listEl.isConnected || st.src !== mySrc) return; // the page changed while this list was loading
