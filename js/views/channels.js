@@ -39,8 +39,11 @@ export async function edit(c, main, after) {
   if (!res) return;
   const g = (id) => res.querySelector('#' + id).value; const slots = (s) => s.split(',').map((x) => x.trim()).filter((x) => /^\d{1,2}:\d{2}$/.test(x)).map((x) => x.padStart(5, '0'));
   Object.assign(c, { yt: g('ytk') === '1', name: g('name'), handle: g('handle'), niche: g('niche'), lang: g('lang'), audience: g('audience'), status: g('status'), dailyLong: +g('dailyLong'), dailyShort: +g('dailyShort'), voice: g('voice'), contact: g('contact'), color: g('color'), instructions: g('instructions'), playlistId: g('playlist'), playlistTitle: res.querySelector('#playlist').selectedOptions[0]?.text || '', slots: { long: slots(g('slotsL')), short: slots(g('slotsS')) }, brand: { bg: g('bg'), bg2: g('bg2'), ink: g('ink'), accent: g('accent'), font: g('font') }, stats: { ...(c.stats || {}), subs: +g('subs'), hours: +g('hours'), shortsViews: +g('shorts') } });
-  if (!c.name.trim()) c.name = 'My brand'; delete c.isNew;
-  await save('channels', c); (after || render)(main);
+  if (!c.name.trim()) c.name = 'My brand'; const wasNew = c.isNew; delete c.isNew;
+  await save('channels', c);
+  // A new brand starts with the matching idea pack (business, maps, 3D or news), ready on the Ideas page.
+  if (wasNew) { const { fillIdeaPacks } = await import('../store.js'); await fillIdeaPacks(c); }
+  (after || render)(main);
 }
 
 // Add a brand from a starting kind. Nothing is saved until Save is pressed, so a cancelled add leaves no empty brand behind.
