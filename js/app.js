@@ -110,6 +110,10 @@ async function boot() {
   const back = await finishSignIn();
   // A first visit opens the setup guide; it can be closed and found again under More.
   if (!back && !S.settings.setupDone && !S.settings.setupSeen && (!location.hash || location.hash === '#home')) { S.settings.setupSeen = true; saveSettings(); history.replaceState(null, '', '#setup'); }
+  // A More menu opens toward the side that has room, so it never hides under the sidebar or off the screen.
+  document.addEventListener('toggle', (e) => { const d = e.target; if (!d.matches?.('details.menu') || !d.open) return; const p = d.querySelector('.menu-pop'); if (!p) return;
+    p.style.left = ''; p.style.right = ''; const r = p.getBoundingClientRect(); const minX = Math.max(8, $('#main')?.getBoundingClientRect().left || 0);
+    if (r.left < minX) { p.style.left = '0'; p.style.right = 'auto'; } }, true);
   addEventListener('hashchange', show);
   await show();
   // The world map (about 850 KB) loads only when a screen that draws maps opens, so the app starts fast on phones.

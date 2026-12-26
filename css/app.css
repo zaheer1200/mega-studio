@@ -338,3 +338,4 @@ body.offline::after{content:'Offline: your work is saved, and posting waits unti
 @media(max-width:700px){.g2.stack{grid-template-columns:1fr}}
 .cmt .ctext{white-space:pre-wrap;margin-top:4px;font-size:14px;overflow-wrap:anywhere}.cmt{align-items:flex-start}
 .warn-t{color:var(--warn)}
+.menu-pop{max-width:calc(100vw - 24px)}.menu-pop button{white-space:normal}
