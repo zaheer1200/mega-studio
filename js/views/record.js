@@ -19,8 +19,8 @@ export async function render(main) {
     <aside class="rec-side card">
       <label class="fld">Script<select id="src"><option value="">Paste my own</option>${vids.map((v) => `<option value="${v.id}" ${v.id === pre ? 'selected' : ''}>${esc(v.title || '(untitled)')}</option>`).join('')}</select></label>
       <textarea id="txt" rows="5" placeholder="Paste or type the words to read"></textarea>
-      <div class="kv" style="grid-template-columns:70px 1fr 40px"><span>Speed</span><input type="range" id="spd" min="10" max="140" value="${st.speed}"><b id="spv">${st.speed}</b></div>
-      <div class="kv" style="grid-template-columns:70px 1fr 40px"><span>Text size</span><input type="range" id="sz" min="24" max="90" value="${st.size}"><b id="szv">${st.size}</b></div>
+      <div class="kv" style="grid-template-columns:70px 1fr 40px"><span>Speed</span><input type="range" id="spd" aria-label="Teleprompter speed" min="10" max="140" value="${st.speed}"><b id="spv">${st.speed}</b></div>
+      <div class="kv" style="grid-template-columns:70px 1fr 40px"><span>Text size</span><input type="range" id="sz" aria-label="Text size" min="24" max="90" value="${st.size}"><b id="szv">${st.size}</b></div>
       <label class="row small"><input type="checkbox" id="mir" ${st.mirror ? 'checked' : ''}> Mirror text (for a glass teleprompter)</label>
       <div class="row"><button class="pri" id="play">Start scrolling</button><button id="top">Back to top</button></div>
       <h3>Record</h3>

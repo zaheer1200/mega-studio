@@ -98,6 +98,7 @@ const panes = [
     const checks = setupChecks();
     el.innerHTML = `<h1>You're set</h1><p class="lead">Here is what is ready. Anything left can be done later from Home or Connect.</p>
       <ul class="checklist">${checks.map((c) => `<li class="${c.done ? 'ok' : ''}"><span>${c.done ? '✓' : '○'}</span>${esc(c.label)}${c.done ? '' : ` <button class="sm" data-step="${c.step}">Do it</button>`}</li>`).join('')}</ul>
+      <div class="card" style="margin-top:14px"><b>Using a phone and a computer?</b><p class="dim small" style="margin:4px 0 8px">Turn on sync in Settings on both, with the same Google account, and your brands, ideas, scripts and plans stay the same everywhere.</p><a class="btn" href="#settings">Open sync in Settings</a></div>
       <div class="row" style="margin-top:14px"><button id="first">Make my first video</button></div>`;
     el.onclick = (e) => { if (e.target.dataset.step) { step = +e.target.dataset.step; render($('#main')); } if (e.target.id === 'first') { S.settings.setupDone = true; saveSettings(); go('ideas'); } };
   },
