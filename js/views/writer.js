@@ -64,6 +64,11 @@ export function lint(v) {
   if (v.scenes[0] && !/[?!]/.test(v.scenes[0].vo) && words(v.scenes[0].vo) > 30) out.push(['warn', 'Hook: open with a short claim or question']);
   if (v.scenes.some((s) => /\[check\]/i.test(s.vo))) out.push(['bad', 'Some facts are marked [check]: verify them in two sources']);
   const ch = channelOf(v); const said = v.scenes.filter((s) => s.vo.trim()).length;
+  if (/skin|beauty|makeup|ugc|cosmetic/i.test(`${ch?.niche || ''} ${ch?.name || ''}`)) {
+    const claim = low.match(/\b(cures?|heals?|treats? (acne|eczema|rosacea)|guaranteed|clinically proven|permanent(ly)? remov\w*|miracle|anti-?aging cure)\b/);
+    if (claim) out.push(['bad', `"${claim[0]}" is a medical or absolute claim; use the brand's own approved wording`]);
+    if (said >= 1) out.push(['tip', 'Paid or gifted product? Say so in the video and the caption (#ad), and tick Paid promotion for it in YouTube Studio']);
+  }
   if (said >= 3 && templateFor(ch, 'long') === 'story' && !v.scenes.some((s) => /^\s*B\s*:/im.test(s.vo))) out.push(['tip', 'Two friends: start lines with A: or B: so each friend gets their own voice']);
   return out;
 }
