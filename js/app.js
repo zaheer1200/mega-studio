@@ -94,6 +94,19 @@ async function boot() {
   // While signed in to Drive, keep this device and your other one in step: on open, then every 5 minutes.
   const autoSync = async () => { if (!sync.syncReady() || document.hidden) return; try { const r = await sync.syncNow(); await saveSettings(); if (r.got) toast(`${r.got} updates came in from your other device. Open a screen again to see them.`, 6000); } catch { /* shown on Settings */ } };
   setTimeout(autoSync, 2500); setInterval(autoSync, 5 * 60000);
+  // While the app is open, a post whose time has come shows a reminder (a device notice if you allowed it in Settings).
+  const told = new Set(JSON.parse(sessionStorage.getItem('ms-told') || '[]'));
+  const remind = async () => {
+    const { dueNow } = await import('./platforms.js');
+    for (const { v, p, acc } of dueNow(0).filter(({ p }) => new Date(p.at).getTime() > Date.now() - 6 * 36e5)) { // older ones wait on Home and in the Queue
+      const key = `${v.id}|${acc?.id || ''}|${p.at}`; if (told.has(key)) continue; told.add(key);
+      const text = `Time to post "${v.title || 'your video'}"${acc?.name ? ' on ' + acc.name : ''}.`;
+      if (window.Notification?.permission === 'granted' && document.hidden) { try { const n = new Notification('Mega Studio', { body: text, icon: 'icons/icon-192.png', tag: key }); n.onclick = () => { focus(); go('queue', 'posts'); n.close(); }; } catch { toast(text, 8000); } }
+      else toast(text, 8000);
+    }
+    sessionStorage.setItem('ms-told', JSON.stringify([...told].slice(-200)));
+  };
+  setTimeout(remind, 4000); setInterval(remind, 60000);
   const back = await finishSignIn();
   // A first visit opens the setup guide; it can be closed and found again under More.
   if (!back && !S.settings.setupDone && !S.settings.setupSeen && (!location.hash || location.hash === '#home')) { S.settings.setupSeen = true; saveSettings(); history.replaceState(null, '', '#setup'); }
