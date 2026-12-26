@@ -27,6 +27,7 @@ export function nextSlot(ch, format, after = new Date(Date.now() + 20 * 60000)) 
 let tab = 'board', weekOff = 0;
 export async function render(main, arg) {
   if (['board', 'cal', 'up', 'posts', 'log'].includes(arg)) tab = arg;
+  if (arg === 'plan') { history.replaceState(null, '', '#queue'); setTimeout(() => planWeek(main), 50); }
   main.innerHTML = `<div class="view-head"><div><h1>Queue</h1><p class="dim">Plan, schedule and upload for every brand. Nothing goes to YouTube until you press Upload.</p></div><span class="sp"></span>
     <button id="auto" class="pri" title="Make today's videos from your best ideas">Autopilot: today</button><button id="week">Plan the week</button>${S.videos.some((v) => v.planBatch && v.planBatch === S.settings.lastPlan && !v.scenes.some((x) => x.vo?.trim())) ? '<button id="unplan" class="ghost" title="Remove the videos the last Plan the week made that you have not written yet">Undo plan</button>' : ''}<button id="nv">New video</button></div>
     <div class="tabs" id="qt">${[['board', 'Board'], ['cal', 'Calendar'], ['up', 'Ready to upload'], ['posts', 'Other accounts'], ['log', 'Upload log']].map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="qb"></div>`;
