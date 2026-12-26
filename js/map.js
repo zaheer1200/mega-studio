@@ -59,8 +59,11 @@ function meshPath(topo, filter) {
 }
 
 // topojson-client ships in lib/; if this copy runs without it, load the same library from a public CDN.
-function ensureTopo() {
-  if (window.topojson) return Promise.resolve();
+// It loads only when a map is first drawn, so screens without maps start faster.
+const addScript = (src) => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+async function ensureTopo(base = '') {
+  if (window.topojson) return;
+  try { await addScript(base + 'lib/topojson-client.min.js'); if (window.topojson) return; } catch { /* not shipped here: use the CDN copy */ }
   return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js'; sc.onload = res; sc.onerror = () => rej(new Error('Map library could not load')); document.head.appendChild(sc); });
 }
 // Satellite look: NASA Blue Marble (public domain), reprojected to Web Mercator by the build script.
@@ -75,7 +78,7 @@ let loading;
 export function loadMap(base = '') {
   if (loading) return loading;
   loading = (async () => {
-    await ensureTopo();
+    await ensureTopo(base);
     const getJSON = async (u, cdn) => { try { const r = await fetch(base + u); if (r.ok) return await r.json(); } catch { /* not shipped here */ } if (!cdn) throw new Error('Map data missing: ' + u); return (await import(cdn)).default; };
     const [t110, t50, meta] = await Promise.all([
       getJSON('data/countries-110m.json', 'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json/+esm'),
