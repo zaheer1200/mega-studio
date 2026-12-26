@@ -28,14 +28,16 @@ export async function load() {
   if (!S.settings.fix5) await fillIdeaPacks();
   if (!S.settings.fix4) { for (const a of S.accounts.filter((x) => x.platform === 'whatsapp' && x.needsApproval == null)) { a.needsApproval = true; await save('accounts', a); } S.settings.fix4 = true; await saveSettings(); }
 }
-export async function saveSettings() { await db.kvSet('settings', S.settings); emit('settings'); }
+export const ACCENTS = { red: ['#ff3b30', '#ff6a3d'], blue: ['#2f7bff', '#4f9bff'], green: ['#1fb85a', '#3bd273'], purple: ['#8b5cf6', '#a78bfa'], orange: ['#ff8a00', '#ffab3d'], pink: ['#ec4899', '#f472b6'] };
+export function applyLook() { const a = ACCENTS[S.settings.accent] || ACCENTS.red; const r = document.documentElement.style; r.setProperty('--acc', a[0]); r.setProperty('--acc-b', a[1]); }
+export async function saveSettings() { await db.kvSet('settings', S.settings); applyLook(); emit('settings'); }
 export async function save(store, obj) {
   obj.updated = Date.now();
   const list = S[store]; const i = list.findIndex((o) => o.id === obj.id);
   if (i < 0) list.push(obj); else list[i] = obj;
   await db.put(store, obj); emit(store); return obj;
 }
-export async function remove(store, id) { S[store] = S[store].filter((o) => o.id !== id); await db.del(store, id); emit(store); }
+export async function remove(store, id) { S[store] = S[store].filter((o) => o.id !== id); await db.del(store, id); import('./sync.js').then((m) => m.noteDeleted(id)).catch(() => {}); emit(store); }
 export const byId = (store, id) => S[store].find((o) => o.id === id);
 export const channelOf = (v) => byId('channels', v?.channelId) || S.channels[0];
 

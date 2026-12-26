@@ -1,14 +1,21 @@
 // Settings: your free keys, voice, sound levels, backups, storage, hosting and licences.
 import { $, esc, toast, download, fmtBytes, pickFile, confirmBox } from '../util.js';
-import { S, saveSettings, load } from '../store.js';
+import { S, saveSettings, load, ACCENTS } from '../store.js';
 import { exportAll, importAll } from '../db.js';
 import { KOKORO_VOICES, speakToWav, durationOf } from '../audio.js';
 import { pickCodecs } from '../export.js';
+import { syncReady, syncAccount, syncSignInRedirect, syncSignOut, syncNow } from '../sync.js';
+import { syncError } from '../oauth.js';
 
 export async function render(main) {
   const s = S.settings; const est = await navigator.storage?.estimate?.().catch(() => null);
   const codecs = await pickCodecs(1920, 1080, 30).catch(() => null);
-  main.innerHTML = `<div class="view-head"><div><h1>Settings</h1><p class="dim">Everything is stored on this device. Keys never leave it except to call Google or the AI service you pick.</p></div></div>
+  main.innerHTML = `<div class="view-head"><div><h1>Settings</h1><p class="dim">Everything is stored on this device. Keys never leave it except to call Google or the AI service you pick. Turn on sync to share your work with your phone or computer.</p></div></div>
+  <div class="card" id="synccard"><h2 style="margin-top:0">Sync your phone and computer</h2>
+    <p class="dim" style="font-size:14px">Keeps brands, accounts, ideas, scripts, plans and projects the same on every device you sign in on, through a hidden file in your own Google Drive that only this app can open. Video files, voices and pictures stay on each device. Keys and sign-ins never sync. Use the same Google account on both devices.</p>
+    <p style="margin:6px 0">${syncReady() ? `<span class="chip ok">On</span> ${esc(syncAccount())}${S.settings.lastSync ? ` · last synced ${new Date(S.settings.lastSync).toLocaleString()}` : ''}` : `<span class="chip">Off</span>${S.settings.lastSync ? ` Last synced ${new Date(S.settings.lastSync).toLocaleString()}. Sign in again to keep syncing.` : ''}`}</p>
+    <div class="row">${syncReady() ? '<button class="pri" id="syncgo">Sync now</button><button class="ghost" id="syncout">Turn off on this device</button>' : '<button class="pri" id="syncin">Sign in with Google to sync</button>'}</div></div>
+
   <div class="grid">
   <div class="card"><h2 style="margin-top:0">YouTube</h2>
     <label class="fld">YouTube Data API key (research)<input id="apiKey" value="${esc(s.apiKey)}" autocomplete="off"></label>
@@ -39,6 +46,7 @@ export async function render(main) {
       <li>Paste the App ID above, then in Connect press Continue with Facebook.</li></ol>
       <p class="dim">While the Meta app is in development mode it posts only to accounts of people who have a role on the app, which includes you. Instagram's API has no scheduled publishing, so Instagram posts go out when you press Post at the planned time; Facebook Page Reels can be scheduled. Instagram needs MP4 (H.264 + AAC) files.</p></details>
     <h3>TikTok and the others</h3><p class="dim" style="font-size:14px">TikTok's posting API keeps posts private until TikTok audits the app and needs a server for its secret, so the app sends the video to the TikTok app on your phone with the caption copied. Threads, X, WhatsApp and LinkedIn work the same way.</p></div>
+  <div class="card"><h2 style="margin-top:0">Look</h2><p class="dim" style="font-size:14px;margin-top:0">Accent colour for buttons and highlights.</p><div class="row" id="accents">${Object.entries(ACCENTS).map(([k, [c]]) => `<button class="swatch ${(S.settings.accent || 'red') === k ? 'on' : ''}" data-acc="${k}" style="--sw:${c}" aria-label="${k}" title="${k}"></button>`).join('')}</div></div>
   <div class="card"><h2 style="margin-top:0">Approvals by email</h2>
     <p class="dim" style="font-size:14px">Accounts marked "Ask me by email" (WhatsApp channels by default) wait for your OK. The app sends you an email from your own Gmail with Approve and Reject links, and posts nothing until you approve.</p>
     <label class="fld">Send approval emails to<input id="apm" type="email" value="${esc(s.approvalEmail || '')}" placeholder="you@gmail.com"></label>
@@ -70,9 +78,9 @@ export async function render(main) {
   $('#apm').onchange = (e) => set(() => (s.approvalEmail = e.target.value.trim()));
   import('../gmail.js').then((g) => { $('#gms').textContent = g.gmailReady() ? 'Gmail connected' + (g.gmailAddress() ? ': ' + g.gmailAddress() : '') : 'Gmail not connected'; $('#gmon').onclick = () => { try { g.gmailSignInRedirect('settings'); } catch (er) { toast(er.message, 6000); } }; $('#gmoff').onclick = async () => { await g.gmailSignOut(); toast('Gmail disconnected'); render(main); }; });
   $('#outall').onclick = async () => {
-    if (!(await confirmBox('Sign out of everything on this device?', 'YouTube, Facebook and Gmail sign-ins are removed and Google is asked to cancel them. Instagram tokens are removed from your accounts. Your videos and settings stay.', 'Sign out', true))) return;
+    if (!(await confirmBox('Sign out of everything on this device?', 'YouTube, Facebook, Gmail and Drive sync sign-ins are removed and Google is asked to cancel them. Instagram tokens are removed from your accounts. Your videos and settings stay.', 'Sign out', true))) return;
     const yt = await import('../youtube.js'); const me = await import('../meta.js'); const g = await import('../gmail.js'); const st = await import('../store.js');
-    await yt.signOutAll(); await me.metaSignOut(); await g.gmailSignOut();
+    await yt.signOutAll(); await me.metaSignOut(); await g.gmailSignOut(); await syncSignOut();
     for (const a of st.S.accounts.filter((x) => x.igToken)) { Object.assign(a, { igToken: '', igTokenAt: 0, igTokenExp: 0, method: a.pageId ? 'api' : 'share' }); if (!a.pageId) a.igId = ''; await st.save('accounts', a); }
     toast('Signed out everywhere on this device'); render(main);
   };
@@ -84,6 +92,10 @@ export async function render(main) {
   $('#aip').onchange = (e) => set(() => (s.ai.provider = e.target.value)); $('#aik').onchange = (e) => set(() => (s.ai.key = e.target.value.trim()));
   $('#aim').onchange = (e) => set(() => (s.ai.model = e.target.value.trim())); $('#aib').onchange = (e) => set(() => (s.ai.base = e.target.value.trim()));
   $('#vtest').onclick = async () => { $('#vst').textContent = 'Loading…'; try { const w = await speakToWav('This is your channel voice. No music, just a clear voice and sound effects.', s.voice.kokoroVoice, s.voice.speed, (p) => { if (p.status === 'progress') $('#vst').textContent = `Downloading ${p.file || ''} ${Math.round(p.progress || 0)}%`; }); $('#vst').textContent = `Ready (${(await durationOf(w)).toFixed(1)} s)`; new Audio(URL.createObjectURL(w)).play(); } catch (e) { $('#vst').textContent = 'Failed: ' + e.message; } };
+  $('#syncin') && ($('#syncin').onclick = () => { try { syncSignInRedirect('settings'); } catch (e) { toast(e.message, 8000); } });
+  $('#syncgo') && ($('#syncgo').onclick = async (e) => { e.target.textContent = 'Syncing…'; try { const r = await syncNow(); await saveSettings(); toast(`Synced. ${r.got} items came in, ${r.sent} are in your Drive copy.`, 6000); } catch (err) { toast(syncError(err), 12000); } render(main); });
+  $('#syncout') && ($('#syncout').onclick = async () => { await syncSignOut(); toast('Sync is off on this device'); render(main); });
+  $('#accents').onclick = async (e) => { const k = e.target.dataset.acc; if (!k) return; S.settings.accent = k; await saveSettings(); render(main); };
   const mark = async () => { S.settings.lastBackup = Date.now(); await saveSettings(); };
   $('#bk').onclick = async () => { await mark(); download(new Blob([JSON.stringify(await exportAll(false))], { type: 'application/json' }), `mega-studio-backup-${new Date().toISOString().slice(0, 10)}.json`); };
   $('#bkm').onclick = async () => { await mark(); toast('Packing media…'); download(new Blob([JSON.stringify(await exportAll(true))], { type: 'application/json' }), `mega-studio-full-${new Date().toISOString().slice(0, 10)}.json`); };

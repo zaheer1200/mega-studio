@@ -9,9 +9,9 @@ import { copyText } from '../util.js';
 
 let tab = 'score', last = {};
 export async function render(main) {
-  main.innerHTML = `<div class="view-head"><div><h1>Research</h1><p class="dim">Find what is breaking out now, from small channels, in your niche. Free with your own YouTube API key.</p></div></div>
+  main.innerHTML = `<div class="view-head"><div><h1>Research</h1><p class="dim">Check a keyword, find breakouts from small channels, and study rivals. For what is viral today, open <a href="#trends">Trends</a>.</p></div></div>
   ${hasKey() ? '' : '<div class="card" style="border-color:var(--warn);margin-bottom:12px"><b>Sign in to YouTube once on <a href="#connect">Connect</a></b> (Continue with Google), or add a free API key there, to search YouTube. Keywords (autocomplete) and the niche table work without it.</div>'}
-  <div class="tabs" id="rt">${[['score', 'Keyword score'], ['break', 'Breakouts'], ['trend', 'Trending'], ['kw', 'Keywords'], ['track', 'Competitors'], ['spy', 'Rival channel'], ['com', 'Comment questions'], ['niche', 'Niches']].map(([k, l]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div id="rb"></div>`;
+  <div class="tabs" id="rt">${[['score', 'Keyword score'], ['kw', 'Keywords'], ['break', 'Breakouts'], ['track', 'Competitors'], ['spy', 'Rival channel'], ['com', 'Comment questions'], ['niche', 'Niches']].map(([k, l]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div id="rb"></div>`;
   $$('#rt button').forEach((b) => (b.onclick = () => { tab = b.dataset.t; render(main); }));
   ({ score: kscore, track, break: brk, trend, kw, spy, com, niche })[tab]($('#rb'));
 }

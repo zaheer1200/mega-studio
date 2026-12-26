@@ -102,11 +102,12 @@ export async function loadTokens() { try { const o = (await kvGet('ytTokens')) |
 export const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
 // Same-tab sign-in: the page goes to Google's own sign-in and comes back with the access.
 // Used by Connect; the popup below is kept for sign-ins in the middle of an upload.
-export function signInRedirect(chId, hint = '', back = 'connect') {
+export function signInRedirect(chId, hint = '', back = 'connect', prompt = 'select_account') {
   if (!S.settings.oauthClientId) throw new Error('Add your Google OAuth client ID first.');
   const state = 'yt.' + chId + '.' + Math.random().toString(36).slice(2, 10);
   sessionStorage.setItem('ms-oauth', JSON.stringify({ kind: 'yt', chId, state, back }));
-  const q = new URLSearchParams({ client_id: S.settings.oauthClientId, redirect_uri: redirectUri(), response_type: 'token', scope: SCOPES, include_granted_scopes: 'true', prompt: 'select_account', state });
+  const q = new URLSearchParams({ client_id: S.settings.oauthClientId, redirect_uri: redirectUri(), response_type: 'token', scope: SCOPES, include_granted_scopes: 'true', state });
+  if (prompt) q.set('prompt', prompt);
   if (hint) q.set('login_hint', hint);
   location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q);
 }
@@ -186,3 +187,16 @@ export async function analytics(token, { start, end, dims = 'day', metrics = 'vi
   return j.rows?.map((row) => Object.fromEntries(j.columnHeaders.map((h, i) => [h.name, row[i]]))) || [];
 }
 export async function videoTitles(token, ids) { if (!ids.length) return {}; const j = await api('videos', { part: 'snippet,statistics,status', id: ids.join(',') }, token); return Object.fromEntries(j.items.map((v) => [v.id, v])); }
+
+// Links a brand to the YouTube channel a sign-in belongs to, but never silently swaps it for another channel,
+// so a video can't go to the wrong channel. A sign-in for a different channel is kept for research only.
+export async function linkSignedIn(brand, token, me) {
+  const other = S.channels.find((c) => c.id !== brand.id && c.ytChannelId === me.id);
+  if ((brand.ytChannelId && brand.ytChannelId !== me.id) || other) {
+    const t = tokens.get(brand.id); tokens.delete(brand.id); if (t) tokens.set('research', t); await keepTokens();
+    return { ok: false, msg: other ? `You signed in as ${me.snippet.title}, which is already linked to ${other.name}. ${brand.name} was not changed. It still works for research.` : `You signed in as ${me.snippet.title}, but ${brand.name} is linked to ${brand.ytTitle || 'another channel'}. Nothing changed. To switch channels, press Sign out on Connect first.` };
+  }
+  brand.ytChannelId = me.id; brand.ytTitle = me.snippet.title;
+  brand.stats = { ...(brand.stats || {}), subs: +me.statistics?.subscriberCount || 0, updated: new Date().toISOString() };
+  return { ok: true, msg: `${brand.name} is linked to YouTube: ${me.snippet.title}` };
+}

@@ -1,5 +1,5 @@
 // Offline support: keeps the whole app (code, fonts, maps, flags) on the device after the first visit.
-const CACHE = 'mega-studio-v9';
+const CACHE = 'mega-studio-v11';
 const CORE = [
   "./",
   "css/app.css",
@@ -46,6 +46,7 @@ const CORE = [
   "js/trends.js",
   "js/ideapacks.js",
   "js/finder.js",
+  "js/sync.js",
   "js/integrations.js",
   "js/views/tools.js",
   "js/views/trends.js",

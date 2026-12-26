@@ -4,7 +4,7 @@ import { $, esc, toast, modal, confirmBox } from '../util.js';
 import { S, save, remove, newChannel } from '../store.js';
 import { KOKORO_VOICES } from '../audio.js';
 import { FONTS } from '../engine.js';
-import { signIn, myChannel, myPlaylists, tokenFor } from '../youtube.js';
+import { signIn, myChannel, myPlaylists, tokenFor, linkSignedIn } from '../youtube.js';
 
 export async function render(main) {
   main.innerHTML = `<div class="view-head"><div><h1>Channels</h1><p class="dim">Each channel keeps its own rules, look, voice and posting times.</p></div><span class="sp"></span><button class="pri" id="add">Add channel</button></div>
@@ -15,7 +15,7 @@ export async function render(main) {
   main.onclick = async (e) => {
     const d = e.target.dataset; const c = S.channels.find((x) => x.id === (d.edit || d.yt)); if (!c) return;
     if (d.edit) edit(c, main);
-    if (d.yt) { try { const tok = await signIn(c.id); const me = await myChannel(tok); if (me) { c.ytChannelId = me.id; c.ytTitle = me.snippet.title; c.stats = { ...(c.stats || {}), subs: +me.statistics.subscriberCount || 0, updated: new Date().toISOString() }; await save('channels', c); toast('Linked to ' + me.snippet.title); render(main); } } catch (er) { toast(er.message, 6000); } }
+    if (d.yt) { try { const tok = await signIn(c.id); const me = await myChannel(tok); if (me) { const r = await linkSignedIn(c, tok, me); if (r.ok) await save('channels', c); toast(r.msg, r.ok ? 5000 : 12000); render(main); } } catch (er) { toast(er.message, 6000); } }
   };
 }
 export async function edit(c, main, after) {

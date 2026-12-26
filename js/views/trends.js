@@ -1,7 +1,7 @@
 // Trends: one clean list of what is taking off now, with "Make a video" on every item.
 import { $, $$, esc, toast, uid } from '../util.js';
 import { S, save, newVideo, saveSettings } from '../store.js';
-import { hasKey, CATEGORIES } from '../youtube.js';
+import { hasKey, CATEGORIES, signInRedirect } from '../youtube.js';
 import { COUNTRIES, nichePreset, ytPopular, ytRisers, wikiTop, redditHot, hnTop, searchesNow, LINKS, hotWords } from '../trends.js';
 import { go } from '../app.js';
 
@@ -37,7 +37,7 @@ export async function render(main) {
       <label class="fld" style="flex:2;min-width:200px">Reddit communities<input id="tr" value="${esc(st.subs)}" placeholder="MapPorn, geography"></label></div></details>
   </div>
   <p class="dim small" id="tdesc">${esc(SOURCES.find(([k]) => k === st.src)[2])}</p>
-  ${needsKey ? `<div class="card" style="border-color:var(--warn)"><b>To see YouTube trends, sign in to YouTube once on <a href="#connect">Connect</a></b> (Continue with Google), or add a free API key there. Searches now, Reddit, Wikipedia and Tech news work without it.</div>` : '<div id="tlist" class="list"><p class="dim">Loading…</p></div>'}
+  ${needsKey ? `<div class="card" style="border-color:var(--warn)"><b>To see YouTube trends, sign in to YouTube once on <a href="#connect">Connect</a></b> (Continue with Google), or add a free API key there. Searches now, Reddit, Wikipedia and Tech news work without it.${S.settings.oauthClientId ? ' <button class="sm pri" id="tsign">Sign in with Google</button>' : ''}</div>` : '<div id="tlist" class="list"><p class="dim">Loading…</p></div>'}
   <div class="card" style="margin-top:16px"><h3 style="margin-top:0">Also check</h3><div class="list">${LINKS(st.geo).map(([n, u, d]) => `<div class="litem"><div class="sp"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer"><b>${esc(n)}</b></a><div class="dim small">${esc(d)}</div></div></div>`).join('')}</div></div>`;
 
   const rerender = () => render(main);
@@ -47,6 +47,7 @@ export async function render(main) {
   $('#tc').onchange = (e) => { st.cat = e.target.value; rerender(); };
   $('#tr').onchange = (e) => { st.subs = e.target.value; rerender(); };
   $$('.srcs button').forEach((b) => (b.onclick = () => { st.src = b.dataset.s; rerender(); }));
+  $('#tsign') && ($('#tsign').onclick = () => { const b = S.channels.find((c) => c.id === st.brand && c.yt !== false) || S.channels.find((c) => c.yt !== false); try { signInRedirect(b.id, '', 'trends', ''); } catch (e) { toast(e.message); } });
   if (needsKey) return;
 
   const topic = st.topic || brand?.niche || brand?.name || '';
@@ -84,6 +85,10 @@ export async function render(main) {
     if (d != null) { await save('ideas', { id: uid('i_'), channelId: st.brand, idea: it.title, keyword: st.topic || '', angle: `Trending on ${src}: ${it.url || ''}`, format: fmt, source: 'Trends · ' + src, created: Date.now() }); toast('Saved to ideas'); return; }
     const v = newVideo({ channelId: st.brand, title: it.title, keyword: st.topic || it.title, angle: `Trending on ${src} (${new Date().toLocaleDateString()}). Find your own angle; check every fact.`, format: fmt, notes: `Source: ${it.url || ''}` });
     await save('videos', v); toast('Opening the Writer'); go('writer', v.id);
+    // With an AI tool connected, three angles for this brand arrive in the video's notes a moment later.
+    const ai = await import('../ai.js');
+    if (ai.aiReady()) ai.ask(`Trending now on ${src}: "${it.title}". Give 3 original video angles for the brand "${brand?.name}" (${brand?.niche}). One line each, with a hook of under 12 words. Say which one you would pick.`, { system: `Brand rules: ${brand?.instructions || ''}. No music in any video. Mark unsure facts with [check].` })
+      .then(async (txt) => { v.notes = `${v.notes || ''}\n\nAI angles:\n${txt}`.trim(); await save('videos', v); toast('Three angles from AI are in the video notes'); }).catch(() => {});
   };
 }
 function metric(it) {

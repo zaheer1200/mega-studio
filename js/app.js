@@ -1,6 +1,6 @@
 // App shell: navigation, routing between views, service worker for offline use.
 import { $, esc, toast } from './util.js';
-import { load, S, onChange, saveSettings } from './store.js';
+import { load, S, onChange, saveSettings, applyLook } from './store.js';
 import { finishSignIn } from './oauth.js';
 
 const ICON = {
@@ -82,15 +82,18 @@ async function show() {
   try {
     const mod = await views[name]();
     current = mod; await mod.render(main, arg || null);
-  } catch (e) { console.error(e); if (await selfHeal(e)) return; main.innerHTML = `<div class="card"><h2>Something went wrong</h2><pre>${esc(e.stack || e.message)}</pre></div>`; }
+  } catch (e) { console.error(e); if (await selfHeal(e)) return; main.innerHTML = `<div class="card"><h2>Something went wrong</h2><p class="dim">Your work is saved. Try the screen again, or copy the details for a fix.</p><div class="row"><button class="pri" id="errretry">Try again</button><button id="errcopy">Copy details</button></div><pre>${esc(e.stack || e.message)}</pre></div>`; main.querySelector('#errretry').onclick = () => location.reload(); const c = main.querySelector('#errcopy'); if (c) c.onclick = () => navigator.clipboard?.writeText(String(e.stack || e.message)).then(() => toast('Copied'), () => {}); }
 }
 
 async function boot() {
-  try { await load(); } catch (e) { $('#main').innerHTML = `<div class="card"><h2>Storage is not available here</h2><p>This browser blocked on-device storage. Open the app from its own address (see Settings, Hosting) so it can save your work.</p><pre>${esc(e.message)}</pre></div>`; return; }
+  try { await load(); applyLook(); } catch (e) { $('#main').innerHTML = `<div class="card"><h2>Storage is not available here</h2><p>This browser blocked on-device storage. Open the app from its own address (see Settings, Hosting) so it can save your work.</p><pre>${esc(e.message)}</pre></div>`; return; }
   drawNav(); onChange((w) => { if (w === 'settings') drawNav(); });
   const { loadTokens } = await import('./youtube.js'); const { loadMetaToken } = await import('./meta.js');
-  const { loadGmail } = await import('./gmail.js');
-  await Promise.all([loadTokens(), loadMetaToken(), loadGmail()]);
+  const { loadGmail } = await import('./gmail.js'); const sync = await import('./sync.js');
+  await Promise.all([loadTokens(), loadMetaToken(), loadGmail(), sync.loadSync()]);
+  // While signed in to Drive, keep this device and your other one in step: on open, then every 5 minutes.
+  const autoSync = async () => { if (!sync.syncReady() || document.hidden) return; try { const r = await sync.syncNow(); await saveSettings(); if (r.got) toast(`${r.got} updates came in from your other device. Open a screen again to see them.`, 6000); } catch { /* shown on Settings */ } };
+  setTimeout(autoSync, 2500); setInterval(autoSync, 5 * 60000);
   const back = await finishSignIn();
   // A first visit opens the setup guide; it can be closed and found again under More.
   if (!back && !S.settings.setupDone && !S.settings.setupSeen && (!location.hash || location.hash === '#home')) { S.settings.setupSeen = true; saveSettings(); history.replaceState(null, '', '#setup'); }
@@ -107,6 +110,7 @@ async function boot() {
     // When a new version arrives, offer a reload instead of leaving the old one on screen.
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; const b = document.createElement('div'); b.className = 'update-bar'; b.innerHTML = 'Mega Studio was updated. <button class="sm pri">Reload</button>'; b.querySelector('button').onclick = () => location.reload(); document.body.appendChild(b); });
   }
+  const net = () => document.body.classList.toggle('offline', !navigator.onLine); addEventListener('online', net); addEventListener('offline', net); net();
   // Ask the browser to keep this app's data even when the phone runs low on space.
   try { navigator.storage?.persist?.(); } catch {}
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__install = e; });

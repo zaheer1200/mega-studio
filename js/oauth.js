@@ -14,16 +14,20 @@ export async function finishSignIn() {
   if (!pending || p.get('state') !== pending.state) { toast('That sign-in did not start here, so it was ignored.', 6000); return null; }
   try {
     if (pending.kind === 'yt') {
-      const { acceptGoogleReturn, myChannel } = await import('./youtube.js');
+      const { acceptGoogleReturn, myChannel, linkSignedIn } = await import('./youtube.js');
       const tok = await acceptGoogleReturn(p, pending);
       const b = byId('channels', pending.chId); const me = await myChannel(tok);
       if (!me) { toast('That Google account has no YouTube channel. Sign in with the account that owns the channel.', 8000); return pending; }
-      if (b) { b.ytChannelId = me.id; b.ytTitle = me.snippet.title; b.stats = { ...(b.stats || {}), subs: +me.statistics?.subscriberCount || 0, updated: new Date().toISOString() }; await save('channels', b); }
-      toast(`${b?.name || 'Channel'} is linked to YouTube: ${me.snippet.title}`, 6000);
+      if (b) { const r = await linkSignedIn(b, tok, me); if (r.ok) await save('channels', b); toast(r.msg, r.ok ? 6000 : 12000); }
     } else if (pending.kind === 'gmail') {
       const { acceptGmailReturn } = await import('./gmail.js'); const t = await acceptGmailReturn(p);
       const { saveSettings } = await import('./store.js'); await saveSettings();
       toast(`Gmail connected${t.email ? ' (' + t.email + ')' : ''}. Approval emails can go out now.`, 6000);
+    } else if (pending.kind === 'drive') {
+      const { acceptSyncReturn, syncNow } = await import('./sync.js'); const t = await acceptSyncReturn(p);
+      const { saveSettings } = await import('./store.js');
+      try { const r = await syncNow(); toast(`Sync is on${t.email ? ' (' + t.email + ')' : ''}. ${r.got} items came in from your other device.`, 7000); } catch (e) { toast(syncError(e), 12000); }
+      await saveSettings();
     } else if (pending.kind === 'meta') {
       const { acceptMetaReturn } = await import('./meta.js');
       await acceptMetaReturn(p);
@@ -34,3 +38,4 @@ export async function finishSignIn() {
   return pending;
 }
 export { S };
+export const syncError = (e) => e.message === 'drive-off' ? 'Turn on the Google Drive API in your Google Cloud project (APIs and services, Library, Google Drive API, Enable), then press Sync now.' : e.message === 'signin' ? 'Sign in to Google Drive again to sync.' : 'Sync failed: ' + e.message;

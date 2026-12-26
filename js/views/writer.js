@@ -21,7 +21,8 @@ export async function render(main, arg) {
   if (arg === 'new') { const nv = newVideo({ stage: 'idea' }); await save('videos', nv); location.replace('#writer-' + nv.id); return; }
   const v = arg && byId('videos', arg);
   if (!v) return list(main);
-  loadMap().then(() => { const dl = $('#cn'); if (dl && !dl.options.length) dl.innerHTML = countryNames().map((n) => `<option value="${esc(n)}">`).join(''); }).catch(() => {});
+  // Country names for the scene list come from a 10 KB file; the full world map loads only in the Studio.
+  fetch('data/countries.json').then((r) => r.json()).then((l) => { const dl = $('#cn'); if (dl && !dl.options.length) dl.innerHTML = [...new Set(l.map((c) => c.name))].sort().map((n) => `<option value="${esc(n)}">`).join(''); }).catch(() => {});
   draw(main, v);
 }
 
@@ -91,6 +92,7 @@ function draw(main, v) {
     <label class="fld">Stage<select id="stage">${STAGES.map((s) => `<option value="${s}" ${s === v.stage ? 'selected' : ''}>${STAGE_LABEL[s]}</option>`).join('')}</select></label>
     <label class="fld">Target keyword<input id="kw" value="${esc(v.keyword)}"></label>
     <label class="fld" style="grid-column:span 2">Angle (your own point of view)<input id="angle" value="${esc(v.angle)}"></label>
+    <label class="fld" style="grid-column:1/-1">Notes and sources<textarea id="vnotes" rows="${Math.min(10, 2 + (v.notes || '').split('\n').length)}" placeholder="Sources to check, AI angles, reminders">${esc(v.notes || '')}</textarea></label>
   </div></details>
   <div class="tabs" id="wtabs"><button data-t="script" class="on">Script</button><button data-t="pack">Titles and description</button>${hasYouTube(channelOf(v)) ? '<button data-t="upload">Upload settings</button>' : ''}<button data-t="posts">Where it goes${(v.posts || []).length ? ` (${v.posts.length})` : ''}</button><button data-t="check">Checklists</button></div>
   <section id="t-script">
@@ -100,7 +102,7 @@ function draw(main, v) {
       <span class="sp"></span>
       <select id="tpl" style="width:auto"><option value="">Template…</option>${Object.keys(SCRIPT_TEMPLATES).map((k) => `<option value="${k}">${{ long: 'Long video (8 min)', short: 'Short (30-50 s)', dawn: 'Daily Dawn recap (60 s)', sleep: 'Sleep documentary' }[k]}</option>`).join('')}</select>
       <button id="hook">Hooks</button><button id="snip">Snippets</button><button id="prompter">Teleprompter</button>
-      ${aiReady() ? '<button id="ai">Draft with my AI key</button>' : ''}
+      ${aiReady() ? '<button id="ai">Draft with AI</button>' : ''}
       <button id="listen">Listen</button>
     </div>
     <datalist id="cn"></datalist>
@@ -133,7 +135,7 @@ function packTab(v) {
   const seo = seoScore(v);
   return `<div class="card seocard"><div class="ring" style="--p:${seo.score}"><b>${seo.score}</b></div><div class="sp"><h3 style="margin:0">SEO score</h3><p class="dim small" style="margin:2px 0 6px">How well the title, description and tags match your keyword "${esc(v.keyword || 'not set')}".</p>
     ${seo.fix.length ? `<ul class="lint">${seo.fix.map((t) => `<li style="color:var(--warn)">${esc(t)}</li>`).join('')}</ul>` : '<p class="ok small">Everything checks out.</p>'}<details><summary class="small">What is already good (${seo.good.length})</summary><ul class="lint">${seo.good.map((t) => `<li class="ok">${esc(t)}</li>`).join('')}</ul></details></div></div>
-    <div class="row"><button id="aipack" ${aiReady() ? '' : 'hidden'}>Write titles and description with my AI key</button><button id="desc">Build description</button><button id="thumb">Make thumbnail</button></div>
+    <div class="row"><button id="aipack" ${aiReady() ? '' : 'hidden'}>Write titles and description with AI</button><button id="desc">Build description</button><button id="thumb">Make thumbnail</button></div>
     <h3>Titles (scored 1-10: length, keyword, curiosity, honesty)</h3>
     <table><tbody>${titles.slice(0, 16).map((t) => `<tr><td>${esc(t)}</td><td style="width:60px"><b>${titleScore(t, v.keyword)}</b></td><td style="width:70px">${t.length} ch</td><td style="width:70px"><button class="sm" data-usetitle="${esc(t)}">Use</button></td></tr>`).join('')}</tbody></table>
     <label class="fld" style="margin-top:12px">Description<textarea id="descr" rows="12">${esc(v.description || '')}</textarea></label>
@@ -178,6 +180,7 @@ function bind(main, v) {
   const refresh = () => draw(main, v);
   $('#back').onclick = () => go('writer');
   $('#delv').onclick = async () => { if (await confirmBox('Delete this video?', 'Its script and settings are removed from this device. A built project stays in the Studio.', 'Delete', true)) { await remove('videos', v.id); go('writer'); } };
+  $('#vnotes').onchange = (e) => { v.notes = e.target.value; persist(); };
   const tt = $('#title'); const fit = () => { tt.style.height = 'auto'; tt.style.height = tt.scrollHeight + 'px'; }; fit(); tt.oninput = fit; tt.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); tt.blur(); } };
   tt.onchange = (e) => { v.title = e.target.value.replace(/\s*\n\s*/g, ' '); persist(); };
   $('#ch').onchange = (e) => { v.channelId = e.target.value; persist(); };
@@ -216,7 +219,7 @@ function bind(main, v) {
     const tplKey = /dawn/i.test(channelOf(v)?.name) ? 'dawn' : v.format === 'long' ? 'long' : 'short';
     const b = $('#ai'); b.disabled = true; b.textContent = 'Writing…';
     try { const r = await draftScript(v, channelOf(v), tplKey); v.scenes = (r.scenes || []).map((s) => ({ id: uid('s_'), vo: s.vo || '', screen: s.screen || '', visual: s.visual || 'text', country: s.country || '', country2: s.country2 || '', sfx: s.sfx || 'none' })); v.titles = r.titles || v.titles; v.sources = r.sources; if (!v.title && v.titles?.[0]) v.title = v.titles[0]; v.stage = 'script'; await persist(); refresh(); toast('Draft ready. Read it, fix facts marked [check], and make it yours.'); }
-    catch (e) { toast('AI draft failed: ' + e.message, 6000); b.disabled = false; b.textContent = 'Draft with my AI key'; }
+    catch (e) { toast('AI draft failed: ' + e.message, 6000); b.disabled = false; b.textContent = 'Draft with AI'; }
   });
   $('#listen').onclick = (e) => { if (e.target.textContent === 'Stop') { stopReading(); e.target.textContent = 'Listen'; return; } if (readAloud(v.scenes.map((s) => s.vo).join(' '), v.format === 'long' ? 1 : 1.1)) e.target.textContent = 'Stop'; else toast('This browser has no read-aloud voice'); };
   $('#voices').onclick = async () => { await voiceFor(v.scenes.filter((s) => s.vo && (!s.voiceBlobId || s.voiceStale)), v); refresh(); };

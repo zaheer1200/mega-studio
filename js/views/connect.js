@@ -60,7 +60,7 @@ export async function render(main) {
     if (d.connect) await connectPlatform(d.connect, null, draw);
     if (d.manage) editAccount(byId('accounts', d.manage), main, false, () => draw());
     if (d.ytb) await linkYouTube(byId('channels', d.ytb));
-    if (d.yout) { await signOut(d.yout); toast('Signed out of YouTube on this device'); draw(); }
+    if (d.yout) { await signOut(d.yout); const b = S.channels.find((c) => c.id === d.yout); if (b && b.ytChannelId) { b.ytChannelId = ''; b.ytTitle = ''; await save('channels', b); } toast('Signed out. You can now link this brand to any channel.'); draw(); }
   };
 }
 
