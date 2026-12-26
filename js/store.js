@@ -26,6 +26,8 @@ export async function load() {
   if (!S.settings.accountsSeeded) { await seedAccounts(); S.settings.accountsSeeded = true; await saveSettings(); }
   if (!S.settings.fix3) await fixPlatforms();
   if (!S.settings.fix5) await fillIdeaPacks();
+  // Ideas whose video was deleted go back to the idea bank.
+  { const ids = new Set(S.videos.map((v) => v.id)); for (const i of S.ideas) if (i.used && !ids.has(i.used)) { i.used = null; await save('ideas', i); } }
   if (!S.settings.fix4) { for (const a of S.accounts.filter((x) => x.platform === 'whatsapp' && x.needsApproval == null)) { a.needsApproval = true; await save('accounts', a); } S.settings.fix4 = true; await saveSettings(); }
 }
 export const ACCENTS = { red: ['#ff3b30', '#ff6a3d'], blue: ['#2f7bff', '#4f9bff'], green: ['#1fb85a', '#3bd273'], purple: ['#8b5cf6', '#a78bfa'], orange: ['#ff8a00', '#ffab3d'], pink: ['#ec4899', '#f472b6'] };
