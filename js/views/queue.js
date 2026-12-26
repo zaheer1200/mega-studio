@@ -88,19 +88,26 @@ function calendar(el, main) {
     const ds = localDate(d); const items = [];
     for (const ch of S.channels.filter((c) => c.status !== 'paused')) for (const fmt of ['long', 'short']) for (const s of slotsOn(ch, d, fmt)) {
       const v = S.videos.find((x) => x.channelId === ch.id && x.publishAt && parseLocalDT(x.publishAt).getTime() === s.getTime());
-      items.push({ s, html: v ? `<div class="slot" data-v="${v.id}" style="border-left-color:${esc(ch.color)}"><b>${s.toTimeString().slice(0, 5)}</b> ${esc(v.title || '(untitled)')}<div class="dim">${esc(ch.name)} · ${STAGE_LABEL[v.stage]}</div></div>` : `<div class="slot free" data-free="${ch.id}|${fmt}|${localDT(s)}" style="border-left-color:${esc(ch.color)}"><b>${s.toTimeString().slice(0, 5)}</b> Free ${fmt} slot<div class="dim">${esc(ch.name)}</div></div>` });
+      items.push({ s, html: v ? `<div class="slot" data-v="${v.id}" ${v.ytId ? '' : 'draggable="true" data-move="1"'} style="border-left-color:${esc(ch.color)}"><b>${s.toTimeString().slice(0, 5)}</b> ${esc(v.title || '(untitled)')}<div class="dim">${esc(ch.name)} · ${STAGE_LABEL[v.stage]}</div></div>` : `<div class="slot free${s < new Date() ? ' past' : ''}" data-free="${ch.id}|${fmt}|${localDT(s)}" style="border-left-color:${esc(ch.color)}"><b>${s.toTimeString().slice(0, 5)}</b> Free ${fmt} slot<div class="dim">${esc(ch.name)}</div></div>` });
     }
-    for (const v of S.videos.filter((x) => x.publishAt && x.publishAt.startsWith(ds))) if (!items.some((i) => i.html.includes(v.id))) items.push({ s: parseLocalDT(v.publishAt), html: `<div class="slot" data-v="${v.id}"><b>${v.publishAt.slice(11)}</b> ${esc(v.title || '(untitled)')}<div class="dim">off-slot</div></div>` });
+    for (const v of S.videos.filter((x) => x.publishAt && x.publishAt.startsWith(ds))) if (!items.some((i) => i.html.includes(v.id))) items.push({ s: parseLocalDT(v.publishAt), html: `<div class="slot" data-v="${v.id}" ${v.ytId ? '' : 'draggable="true" data-move="1"'}><b>${v.publishAt.slice(11)}</b> ${esc(v.title || '(untitled)')}<div class="dim">off-slot</div></div>` });
     for (const { v, p, acc } of allPosts().filter((x) => (x.p.at || '').startsWith(ds))) { const P = PLATFORMS[acc?.platform] || PLATFORMS.other; items.push({ s: parseLocalDT(p.at), html: `<div class="slot" data-v="${v.id}" style="border-left-color:${P.color}"><b>${p.at.slice(11)}</b> ${esc(P.label)}: ${esc(v.title || '(untitled)')}<div class="dim">${esc(acc?.name || '')} · ${esc(p.status)}</div></div>` }); }
     items.sort((a, b) => a.s - b.s);
     return `<div class="day ${ds === today ? 'today' : ''}"><b>${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</b>${items.map((i) => i.html).join('')}</div>`;
-  }).join('')}</div><p class="dim">Tap a free slot to put a video there. Posting times come from each brand's settings in Brands.</p>`;
+  }).join('')}</div><p class="dim">Tap a free slot to put a video there. On a computer, drag a planned video onto a free slot of its brand to move it. Posting times come from each brand's settings in Brands.</p>`;
   $('#pw').onclick = () => { weekOff--; render(main); }; $('#nw').onclick = () => { weekOff++; render(main); }; $('#tw').onclick = () => { weekOff = 0; render(main); };
   $('#ics').onclick = () => icsExport();
+  let dragId = null; const clear = () => el.querySelectorAll('.slot.drop').forEach((x) => x.classList.remove('drop'));
+  const fits = (f) => { const v = dragId && byId('videos', dragId); if (!v || !f) return false; const [chId, fmt] = f.dataset.free.split('|'); return chId === v.channelId && fmt === (v.format === 'long' ? 'long' : 'short') && parseLocalDT(f.dataset.free.split('|')[2]) > new Date(); };
+  el.ondragstart = (e) => { const c = e.target.closest('[data-move]'); if (!c) return; dragId = c.dataset.v; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); };
+  el.ondragover = (e) => { const f = e.target.closest('[data-free]'); clear(); if (fits(f)) { e.preventDefault(); f.classList.add('drop'); } };
+  el.ondragend = () => { dragId = null; clear(); };
+  el.ondrop = async (e) => { const f = e.target.closest('[data-free]'); if (!fits(f)) return; e.preventDefault(); const v = byId('videos', dragId); dragId = null; v.publishAt = f.dataset.free.split('|')[2]; await save('videos', v); toast(`Moved to ${parseLocalDT(v.publishAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`); render(main); };
   el.onclick = async (e) => {
     const v = e.target.closest('[data-v]'); if (v) return go('writer', v.dataset.v);
     const f = e.target.closest('[data-free]'); if (!f) return;
     const [chId, fmt, at] = f.dataset.free.split('|');
+    if (parseLocalDT(at) < new Date()) return toast('That posting time has passed');
     const pool = S.videos.filter((x) => x.channelId === chId && !x.publishAt && x.format === fmt && x.stage !== 'published');
     const best = ideasLeft(byId('channels', chId), fmt).slice(0, 3);
     const pick = await modal({ title: 'Fill this slot', body: (pool.length ? pool.map((x) => `<div class="vcard" data-pick="${x.id}">${esc(x.title || '(untitled)')} <span class="dim">· ${STAGE_LABEL[x.stage]}</span></div>`).join('') : '<p class="dim">No unscheduled videos of this format for this brand.</p>') + (best.length ? `<h3>Or start one of your best ideas</h3>${best.map((i) => `<div class="vcard" data-pick="idea:${i.id}">${esc(i.idea)} <span class="dim">· priority ${i.priority || 0}${i.demand ? ' · score ' + i.demand.score : ''}</span></div>`).join('')}` : ''), actions: [{ label: 'Cancel', value: null }, { label: 'New video here', value: 'new', primary: true }], onOpen: (w, close) => (w.onclick = (ev) => { const p = ev.target.closest('[data-pick]'); if (p) close(p.dataset.pick); }) });
