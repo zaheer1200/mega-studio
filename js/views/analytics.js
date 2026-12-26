@@ -46,6 +46,15 @@ export async function render(main) {
     } catch (e) { toast(e.message, 7000); }
   };
 }
+// Which content pillars bring views: top videos matched to the ideas they were made from.
+function pillars(r) {
+  const by = new Map();
+  for (const t of r.top || []) { const v = S.videos.find((x) => x.ytId === t.video); if (!v) continue; const i = S.ideas.find((x) => x.used === v.id); const k = i?.pillar; if (!k) continue;
+    const o = by.get(k) || { n: 0, views: 0, pct: 0 }; o.n++; o.views += +t.views || 0; o.pct += +t.averageViewPercentage || 0; by.set(k, o); }
+  if (by.size < 2) return '';
+  const rows = [...by].map(([k, o]) => [k, o.n, Math.round(o.views / o.n), Math.round(o.pct / o.n)]).sort((a, b) => b[2] - a[2]);
+  return `<h3>Which pillars work</h3><div class="card"><table><thead><tr><th>Pillar</th><th>Videos</th><th>Views each</th><th>Avg %</th></tr></thead><tbody>${rows.map(([k, n, v, p]) => `<tr><td>${esc(k)}</td><td>${n}</td><td>${v.toLocaleString()}</td><td>${p}%</td></tr>`).join('')}</tbody></table><p class="dim small">Give ${esc(rows[0][0])} ideas a higher priority in Ideas so Plan the week picks them first.</p></div>`;
+}
 function report(r) {
   const sum = (k) => r.days.reduce((s, d) => s + (+d[k] || 0), 0);
   const max = Math.max(1, ...r.days.map((d) => d.views));
@@ -57,6 +66,7 @@ function report(r) {
     return `<p class="small" style="margin:8px 0">Last 7 days: <b>${last.toLocaleString()} views</b>${ch == null ? '' : ` <span class="${ch >= 0 ? 'ok' : 'warn-t'}">${ch >= 0 ? '+' : ''}${ch}%</span> against the 7 days before`}.</p>`; })()}
   ${insights(r)}
   ${r.countries?.length || r.sources?.length ? `<div class="g2 stack">${bars('Where viewers are', (r.countries || []).map((c) => [countryName(c.country), +c.views]))}${bars('How they find you', (r.sources || []).slice(0, 8).map((x) => [SOURCE[x.insightTrafficSourceType] || x.insightTrafficSourceType, +x.views]))}</div>` : ''}
+  ${pillars(r)}
   <h3>Top videos</h3><div class="scroll"><table><thead><tr><th>Video</th><th>Views</th><th>Avg view</th><th>Avg %</th><th>Subs</th></tr></thead><tbody>${r.top.map((t) => `<tr><td><a href="https://youtu.be/${esc(t.video)}" target="_blank" rel="noopener">${esc(t.title)}</a></td><td>${(+t.views).toLocaleString()}</td><td>${Math.floor(t.averageViewDuration / 60)}:${String(Math.round(t.averageViewDuration % 60)).padStart(2, '0')}</td><td>${(+t.averageViewPercentage).toFixed(0)}%</td><td>${t.subscribersGained}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
