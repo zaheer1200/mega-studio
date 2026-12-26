@@ -100,7 +100,7 @@ function draw(main, v) {
       <span class="pill">${v.scenes.length} scenes · ${words(v.scenes.map((s) => s.vo).join(' '))} words · ${fmtTime(total)}</span>
       <span class="pill" style="color:${sc >= 80 ? 'var(--ok)' : sc >= 60 ? 'var(--warn)' : 'var(--acc)'}">Script score ${sc}/100</span>
       <span class="sp"></span>
-      <select id="tpl" style="width:auto"><option value="">Template…</option>${Object.keys(SCRIPT_TEMPLATES).map((k) => `<option value="${k}">${{ long: 'Long video (8 min)', short: 'Short (30-50 s)', dawn: 'Daily Dawn recap (60 s)', sleep: 'Sleep documentary' }[k]}</option>`).join('')}</select>
+      <select id="tpl" style="width:auto"><option value="">Template…</option>${Object.keys(SCRIPT_TEMPLATES).map((k) => `<option value="${k}">${{ long: 'Long video (8 min)', short: 'Short (30-50 s)', dawn: 'Daily Dawn recap (60 s)', sleep: 'Sleep documentary', story: 'Business story, two friends (8 min)', compare: 'Size comparison (3D)' }[k] || k}</option>`).join('')}</select>
       <button id="hook">Hooks</button><button id="snip">Snippets</button><button id="prompter">Teleprompter</button>
       ${aiReady() ? '<button id="ai">Draft with AI</button>' : '<a class="btn ghost" href="#tools" title="Connect a free AI tool such as Gemini or Groq to draft scripts">Connect AI to draft</a>'}
       <button id="listen">Listen</button>

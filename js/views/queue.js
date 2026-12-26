@@ -184,7 +184,7 @@ async function autopilot(main) {
         const res = await exportVideo(p, { onProgress: (e) => ($('#ab', wrap).style.width = Math.round((k + e.p) / plan.length * 100) + '%') });
         const id = uid('x_'); await blobSet(id, res.blob); v.exportBlobId = id; v.exportMeta = { size: res.blob.size, ext: res.ext, container: res.container, vcodec: res.vcodec, acodec: res.acodec, w: res.w, h: res.h, dur: res.dur, at: Date.now() }; v.stage = 'thumbnail'; say(`  exported ${fmtBytes(res.blob.size)}`);
       } else {
-        const tpl = SCRIPT_TEMPLATES[/dawn/i.test(ch.name) ? 'dawn' : fmt]; v.scenes = tpl.map(([n, d, vis]) => ({ id: uid('s_'), vo: '', placeholder: `${n}: ${d}`, visual: vis, sfx: 'none' })); say('  template ready for your words');
+        const tpl = SCRIPT_TEMPLATES[/dawn/i.test(ch.name) ? 'dawn' : fmt === 'long' && /business|compan|brand|dollar|startup/i.test(`${ch.name} ${ch.niche}`) ? 'story' : fmt]; v.scenes = tpl.map(([n, d, vis]) => ({ id: uid('s_'), vo: '', placeholder: `${n}: ${d}`, visual: vis, sfx: 'none' })); say('  template ready for your words');
       }
     } catch (e) { say('  stopped: ' + e.message); }
     await save('videos', v); k++; $('#ab', wrap).style.width = Math.round(k / plan.length * 100) + '%';
