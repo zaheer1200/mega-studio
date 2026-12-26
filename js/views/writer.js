@@ -105,7 +105,7 @@ function draw(main, v) {
       <select id="tpl" style="width:auto"><option value="">Template…</option>${Object.keys(SCRIPT_TEMPLATES).map((k) => `<option value="${k}">${{ long: 'Long video (8 min)', short: 'Short (30-50 s)', dawn: 'Daily Dawn recap (60 s)', sleep: 'Sleep documentary', story: 'Business story, two friends (8 min)', compare: 'Size comparison (3D)' }[k] || k}</option>`).join('')}</select>
       <button id="hook">Hooks</button><button id="snip">Snippets</button><button id="prompter">Teleprompter</button>
       ${aiReady() ? '<button id="ai">Draft with AI</button>' : '<a class="btn ghost" href="#tools" title="Connect a free AI tool such as Gemini or Groq to draft scripts">Connect AI to draft</a>'}
-      <button id="listen">Listen</button>
+      <button id="listen">Listen</button><button id="copyscript" title="Copy the whole script as text">Copy script</button>
     </div>
     <datalist id="cn"></datalist>
     <div id="scenes">${v.scenes.map((s, i) => sceneRow(s, i, v)).join('') || '<div class="empty">No scenes yet. Pick a template, paste a script, or add a scene.</div>'}</div>
@@ -235,6 +235,7 @@ function bind(main, v) {
   // package tab
   main.addEventListener('click', async (e) => { const t = e.target.dataset.usetitle; if (t) { v.title = t; await persist(); $('#title').value = t; toast('Title set'); } });
   $('#aipack').onclick = async () => { try { const r = await draftPackage(v, channelOf(v)); v.titles = r.titles; v.description = r.description; v.tags = (r.tags || []).join(', '); v.pinned = r.pinned; v.thumbBrief = r.thumb; await persist(); refresh(); $$('#wtabs button')[1].click(); } catch (er) { toast('AI failed: ' + er.message, 6000); } };
+  $('#copyscript').onclick = async () => { await copyText(v.scenes.map((x) => x.vo).filter((t) => t.trim()).join('\n\n')); };
   $('#splitab') && ($('#splitab').onclick = async () => {
     const out = [];
     for (const sc of v.scenes) {
