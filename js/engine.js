@@ -277,9 +277,9 @@ function drawCaptions(ctx, clip, t, W, H) {
       const active = wi === cur && cap.style !== 'minimal';
       ctx.save(); ctx.translate(x + w.w / 2, y);
       if (active && cap.style === 'yellow') ctx.scale(1.08, 1.08);
-      if (cap.style === 'pill' && active) { ctx.fillStyle = cap.hi; roundRect(ctx, -w.w / 2 - size * 0.12, -size * 0.6, w.w + size * 0.24, size * 1.15, size * 0.2); ctx.fill(); }
+      if (cap.style === 'pill' && active) { ctx.fillStyle = it.hi || cap.hi; roundRect(ctx, -w.w / 2 - size * 0.12, -size * 0.6, w.w + size * 0.24, size * 1.15, size * 0.2); ctx.fill(); }
       if (cap.style !== 'box') { ctx.lineWidth = size * 0.16; ctx.strokeStyle = '#000'; ctx.strokeText(w.word, 0, 0); }
-      ctx.fillStyle = active && cap.style !== 'pill' ? cap.hi : cap.color; ctx.fillText(w.word, 0, 0);
+      ctx.fillStyle = active && cap.style !== 'pill' ? it.hi || cap.hi : cap.color; ctx.fillText(w.word, 0, 0);
       ctx.restore(); x += w.w + L.space; wi++;
     }
   });

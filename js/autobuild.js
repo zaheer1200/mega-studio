@@ -91,7 +91,9 @@ export async function buildProject(video, channel, { captions = video.format !==
     else if (sc.vo) T('Voice').clips.push(newClip('voice', p, { start: t0, dur: dur - 0.15, name: `Voice ${i + 1} (needs audio)`, text: spokenText(sc.vo) }));
   });
   if (captions) {
-    const items = []; video.scenes.forEach((sc, i) => { if (sc.vo) items.push(...makeCaptionItems(spokenText(sc.vo), times[i].t0, times[i].t0 + (sc.voiceDur || times[i].dur - 0.15), 3)); });
+    const items = []; video.scenes.forEach((sc, i) => { if (!sc.vo) return; const mine = makeCaptionItems(spokenText(sc.vo), times[i].t0, times[i].t0 + (sc.voiceDur || times[i].dur - 0.15), 3);
+      // In two-friends scripts, friend B's words light up in B's colour so viewers can tell who is talking.
+      if (/^\s*B\s*:/i.test(sc.vo)) for (const it of mine) it.hi = '#5ec8ff'; items.push(...mine); });
     const c = newClip('captions', p, { start: 0, dur: total, name: 'Captions' }); c.cap.items = items; c.cap.font = 'Montserrat'; c.cap.hi = br.accent || '#ffd400'; c.cap.y = fmt === 'short' ? 0.7 : 0.86; c.cap.size = Math.round(m * (fmt === 'short' ? 0.07 : 0.05));
     T('Captions').clips.push(c);
   }
