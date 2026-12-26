@@ -15,6 +15,7 @@ const TEMPLATES = {
   photo: 'Your picture, a circle highlight and an arrow',
 };
 export async function render(main) {
+  if (S.projects.some((p) => p.kind === 'thumb' && p.tracks?.some((t) => t.clips.some((c) => c.type === 'map')))) await loadMap().catch(() => {});
   const list = S.projects.filter((p) => p.kind === 'thumb').sort((a, b) => (b.updated || 0) - (a.updated || 0));
   main.innerHTML = `<div class="view-head"><div><h1>Thumbnails</h1><p class="dim">One subject, 1 to 3 words, high contrast, readable on a phone. Title and thumbnail tell one story without repeating each other.</p></div><span class="sp"></span>
     <select id="tpl" style="width:auto">${Object.entries(TEMPLATES).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select><button class="pri" id="new">New thumbnail</button></div>

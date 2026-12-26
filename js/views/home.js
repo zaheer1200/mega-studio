@@ -2,8 +2,8 @@
 import { esc, localDate, parseLocalDT } from '../util.js';
 import { S, channelOf, STAGE_LABEL } from '../store.js';
 import { YPP, TIPS } from '../knowledge.js';
-import { slotsOn } from './queue.js';
 import { go } from '../app.js';
+const slotsOn = (ch, day, format) => (ch.slots?.[format === 'long' ? 'long' : 'short'] || []).map((hm) => { const [h, m] = hm.split(':').map(Number); const d = new Date(day); d.setHours(h, m, 0, 0); return d; });
 import { dueNow, allPosts } from '../platforms.js';
 import { setupChecks, pmark } from './connect.js';
 

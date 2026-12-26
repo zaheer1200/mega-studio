@@ -2,7 +2,6 @@
 import { $, esc, toast } from './util.js';
 import { load, S, onChange, saveSettings } from './store.js';
 import { finishSignIn } from './oauth.js';
-import { loadMap } from './map.js';
 
 const ICON = {
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -93,7 +92,7 @@ async function boot() {
   if (!back && !S.settings.setupDone && !S.settings.setupSeen && (!location.hash || location.hash === '#home')) { S.settings.setupSeen = true; saveSettings(); history.replaceState(null, '', '#setup'); }
   addEventListener('hashchange', show);
   await show();
-  loadMap().catch(() => {});
+  // The world map (about 850 KB) loads only when a screen that draws maps opens, so the app starts fast on phones.
   // Fonts ship in fonts/; a copy without them takes the same open-licence fonts from a public CDN.
   fetch('fonts/oswald-latin-600-normal.woff2', { method: 'HEAD' }).then((r) => { if (!r.ok) throw 0; }).catch(() => {
     for (const f of ['inter@5/400.css', 'inter@5/800.css', 'oswald@5/600.css', 'bebas-neue@5/400.css', 'anton@5/400.css', 'montserrat@5/800.css', 'noto-nastaliq-urdu@5/700.css']) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://cdn.jsdelivr.net/npm/@fontsource/' + f; document.head.appendChild(l); }
