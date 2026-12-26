@@ -43,9 +43,21 @@ export async function render(main) {
     if (d.make) { const i = byId('ideas', d.make); if (i.used && byId('videos', i.used)) return go('writer', i.used); const v = newVideo({ channelId: i.channelId, title: i.idea, keyword: i.keyword, angle: i.angle, format: i.format || 'short', stage: 'script' }); await save('videos', v); i.used = v.id; await save('ideas', i); go('writer', v.id); }
   };
 }
+const STOP = new Set('the a an of to in on for and or how why what is are was with from by at its it this that your you do does did vs'.split(' '));
+const bag = (t) => new Set(String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w)));
+export function similar(text, chId, selfId) {
+  const a = bag(text); if (a.size < 2) return null;
+  const pool = [...S.ideas.filter((x) => x.id !== selfId && x.channelId === chId).map((x) => ({ kind: 'idea', text: x.idea })), ...S.videos.filter((v) => v.channelId === chId && v.title).map((v) => ({ kind: 'video', text: v.title }))];
+  let best = null, top = 0;
+  for (const p of pool) { const b = bag(p.text); if (!b.size) continue; let n = 0; for (const w of a) if (b.has(w)) n++; const sc = n / Math.min(a.size, b.size); if (n >= 2 && sc > top) { top = sc; best = p; } }
+  return top >= 0.6 ? best : null;
+}
 async function edit(i, main) {
-  const r = await modal({ title: 'Idea', body: `<label class="fld">Idea<input id="a" value="${esc(i.idea)}"></label><label class="fld">Keyword<input id="b" value="${esc(i.keyword)}"></label><label class="fld">Angle<input id="c" value="${esc(i.angle)}"></label><label class="fld">Pillar (series)<input id="p" value="${esc(i.pillar || '')}"></label>
-    <div class="g2"><label class="fld">Channel<select id="ch">${S.channels.map((c) => `<option value="${c.id}" ${c.id === i.channelId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label><label class="fld">Format<select id="f"><option value="short">Short</option><option value="long" ${i.format === 'long' ? 'selected' : ''}>Long</option></select></label></div>`,
+  const r = await modal({ title: 'Idea', body: `<label class="fld">Idea<input id="a" value="${esc(i.idea)}"></label><p class="small warn-t" id="dup" hidden></p><label class="fld">Keyword<input id="b" value="${esc(i.keyword)}"></label><label class="fld">Angle<input id="c" value="${esc(i.angle)}"></label><label class="fld">Pillar (series)<input id="p" value="${esc(i.pillar || '')}"></label>
+    <div class="g2"><label class="fld">Brand<select id="ch">${S.channels.map((c) => `<option value="${c.id}" ${c.id === i.channelId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label><label class="fld">Format<select id="f"><option value="short">Short</option><option value="long" ${i.format === 'long' ? 'selected' : ''}>Long</option></select></label></div>`,
+    onOpen: (w) => { const inp = $('#a', w), sel = $('#ch', w), out = $('#dup', w);
+      const check = () => { const d = similar(inp.value, sel.value, i.id); out.hidden = !d; if (d) out.textContent = `Close to ${d.kind === 'video' ? 'a video you already have' : 'an idea you already have'}: "${d.text.slice(0, 80)}"`; };
+      inp.oninput = check; sel.onchange = check; check(); },
     actions: [{ label: 'Cancel', value: null }, { label: 'Save', primary: true, value: (w) => w }] });
   if (!r) return; Object.assign(i, { idea: $('#a', r).value, keyword: $('#b', r).value, angle: $('#c', r).value, pillar: $('#p', r).value, channelId: $('#ch', r).value, format: $('#f', r).value }); await save('ideas', i); render(main);
 }
