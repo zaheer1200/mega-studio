@@ -3,7 +3,7 @@
 import { esc, modal, toast, fmtBytes, parseLocalDT } from './util.js';
 import { save, byId } from './store.js';
 import { PLATFORMS, accountById, checkPost, fileForPost, shareFile } from './platforms.js';
-import { publishInstagramReel, publishFacebookReel } from './meta.js';
+import { publishInstagramReel, publishFacebookReel, igTokenRenew } from './meta.js';
 
 export async function postNow(video, post) {
   const acc = accountById(post.accountId); if (!acc) return toast('That account was removed');
@@ -31,7 +31,7 @@ export async function postNow(video, post) {
   const prog = (p, t) => { wrap.querySelector('#pb').style.width = Math.round(p * 100) + '%'; if (t) wrap.querySelector('#pt').textContent = t; };
   try {
     let r;
-    if (acc.platform === 'instagram') r = await publishInstagramReel({ igId: acc.igId, blob: f.blob, caption: post.caption, onProgress: prog });
+    if (acc.platform === 'instagram') { if (await igTokenRenew(acc)) await save('accounts', acc); r = await publishInstagramReel({ igId: acc.igId, igToken: acc.igToken || '', blob: f.blob, caption: post.caption, onProgress: prog }); }
     else { const { metaTargets } = await import('./meta.js'); const t = (await metaTargets()).find((x) => x.pageId === acc.pageId); if (!t) throw new Error('The Facebook Page is not in your sign-in; link it again in Accounts'); r = await publishFacebookReel({ pageId: acc.pageId, pageToken: t.pageToken, blob: f.blob, description: post.caption, scheduleAt: future ? parseLocalDT(post.at) : null, onProgress: prog }); }
     post.status = r.scheduled ? 'scheduled' : 'posted'; post.remoteId = r.id; post.doneAt = Date.now(); await save('videos', video);
     toast(r.scheduled ? 'Scheduled on Facebook' : `Posted to ${P.label}`, 6000);

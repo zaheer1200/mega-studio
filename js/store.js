@@ -24,6 +24,7 @@ export async function load() {
   S.settings.voice = Object.assign({}, DEFAULT_SETTINGS.voice, S.settings.voice);
   if (!S.channels.length) await seed();
   if (!S.settings.accountsSeeded) { await seedAccounts(); S.settings.accountsSeeded = true; await saveSettings(); }
+  if (!S.settings.fix3) await fixPlatforms();
 }
 export async function saveSettings() { await db.kvSet('settings', S.settings); emit('settings'); }
 export async function save(store, obj) {
@@ -42,7 +43,7 @@ export const STAGE_LABEL = { idea: 'Idea', script: 'Script', voice: 'Voice', edi
 export function newChannel(p = {}) {
   return Object.assign({
     id: uid('ch_'), name: 'New channel', handle: '', niche: '', lang: 'English', audience: 'US, UK, CA, AU',
-    color: '#e8251a', instructions: 'Voiceover and sound effects only. No music.',
+    color: '#e8251a', yt: true, instructions: 'Voiceover and sound effects only. No music.',
     dailyLong: 1, dailyShort: 2, slots: { long: ['18:00'], short: ['12:00', '20:00'] },
     brand: { bg: '#0e1116', bg2: '#1c2430', ink: '#ffffff', accent: '#e8251a', font: 'Oswald' },
     voice: 'am_michael', status: 'active', stats: { subs: 0, hours: 0, shortsViews: 0, updated: '' }, playlistId: '', ytChannelId: '',
@@ -59,7 +60,7 @@ async function seed() {
     brand: { bg: '#0b1220', bg2: '#16233a', ink: '#ffffff', accent: '#ffcc00', font: 'Oswald' } });
   const tower = newChannel({ name: 'Tap to Tower', niche: '3D-style long videos and Shorts', color: '#2f7bff', dailyLong: 0, dailyShort: 2, voice: 'am_adam',
     brand: { bg: '#0d0d12', bg2: '#22223a', ink: '#ffffff', accent: '#2f7bff', font: 'Anton' } });
-  const dawn = newChannel({ name: 'Zaheer | Dawn Brief & English', niche: 'Daily Dawn current affairs for CSS/PMS students', lang: 'English + Urdu', audience: 'Pakistan', color: '#0a8f5b', dailyLong: 0, dailyShort: 1,
+  const dawn = newChannel({ name: 'Zaheer | Dawn Brief & English', yt: false, niche: 'Daily Dawn current affairs for CSS/PMS students', lang: 'English + Urdu', audience: 'Pakistan', color: '#0a8f5b', dailyLong: 0, dailyShort: 1,
     slots: { long: [], short: ['20:00'] }, voice: 'am_michael',
     instructions: 'Same format every day: a 60-second recap of Dawn highlights with an on-screen 60-second timer, smooth soft transitions, no harsh sound. English with Urdu, editorial word of the day, map or graph visuals where they fit. End with "join my WhatsApp channel English with Zaheer". Exam-paper style, PPSC/FPSC level.',
     brand: { bg: '#f4f1ea', bg2: '#e3ddd0', ink: '#111111', accent: '#0a8f5b', font: 'Montserrat' } });
@@ -81,6 +82,15 @@ export function newAccount(p = {}) {
   return Object.assign({ id: uid('ac_'), platform: 'instagram', name: '', handle: '', brandId: S.channels[0]?.id, formats: ['short'], slots: ['19:00'], daily: 1, delayMin: 0, method: 'share', hashtags: '', status: 'active', note: '' }, p);
 }
 export function routesOf(brand) { return brand?.routes || []; }
+// Zaheer | Dawn Brief & English is an Instagram page (zaheer.dawnbrief) with no YouTube channel, and
+// MapInfo Insights is a YouTube channel only; earlier copies guessed other accounts for it.
+async function fixPlatforms() {
+  const dawn = S.channels.find((c) => /dawn/i.test(c.name));
+  if (dawn && !dawn.ytChannelId) { dawn.yt = false; await save('channels', dawn); }
+  const map = S.channels.find((c) => /mapinfo/i.test(c.name));
+  if (map) for (const a of S.accounts.filter((x) => x.brandId === map.id && ['instagram', 'facebook', 'tiktok'].includes(x.platform) && !x.igId && !x.pageId)) { a.status = 'paused'; await save('accounts', a); }
+  S.settings.fix3 = true; await saveSettings();
+}
 async function seedAccounts() {
   if (S.accounts.length) return;
   const dawn = S.channels.find((c) => /dawn/i.test(c.name));
@@ -88,8 +98,5 @@ async function seedAccounts() {
   const list = [];
   if (dawn) list.push(newAccount({ platform: 'instagram', name: 'Dawn Brief on Instagram', handle: 'zaheer.dawnbrief', brandId: dawn.id, formats: ['short'], slots: ['20:00'], hashtags: '#css #pms #dawn #currentaffairs #ppsc', note: 'Daily 60-second recap Reel' }),
     newAccount({ platform: 'whatsapp', name: 'English with Zaheer (WhatsApp channel)', handle: 'English with Zaheer', brandId: dawn.id, formats: ['short'], slots: ['20:15'], note: 'Share the Reel with the day\'s summary' }));
-  if (map) list.push(newAccount({ platform: 'instagram', name: 'MapInfo Insights on Instagram', handle: '', brandId: map.id, formats: ['short', 'teaser'], slots: ['19:00'], hashtags: '#maps #history #geography' }),
-    newAccount({ platform: 'facebook', name: 'MapInfo Insights Facebook Page', handle: '', brandId: map.id, formats: ['short', 'teaser'], slots: ['19:30'], hashtags: '#maps #history' }),
-    newAccount({ platform: 'tiktok', name: 'MapInfo Insights on TikTok', handle: '', brandId: map.id, formats: ['short', 'teaser'], slots: ['21:00'], hashtags: '#maps #history #geography #fyp' }));
   for (const a of list) await save('accounts', a);
 }

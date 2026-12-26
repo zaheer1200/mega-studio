@@ -20,7 +20,7 @@ export async function render(main) {
       <li>Credentials → Create credentials → <b>API key</b>. Paste it above. Restrict it to the YouTube Data API.</li>
       <li>OAuth consent screen: External, add your Google account(s) as test users.</li>
       <li>Credentials → Create credentials → <b>OAuth client ID</b> → Web application. Under "Authorized JavaScript origins" add this app's address: <code>${esc(location.origin)}</code>. Paste the client ID above.</li>
-      <li>In Channels, press Link YouTube on each channel and pick its Google account.</li></ol>
+      <li>Under Authorized redirect URIs add <code>${esc(location.origin + location.pathname.replace(/index\.html$/, ''))}</code>.</li><li>Open Connect and press Continue with Google for each channel.</li></ol>
       <p class="dim">Until Google audits your project, API uploads stay private; switch them to public in YouTube Studio. Google also sets a daily upload limit per project.</p></details></div>
   <div class="card"><h2 style="margin-top:0">Voice and sound</h2>
     <label class="fld">Default voice<select id="kv">${Object.entries(KOKORO_VOICES).map(([k, l]) => `<option value="${k}" ${k === s.voice.kokoroVoice ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -30,13 +30,13 @@ export async function render(main) {
     <div class="g2"><label class="fld">Loudness target (LUFS)<input id="loud" type="number" value="${s.loudness}"></label><label class="fld">Peak ceiling (dB)<input id="peak" type="number" step="0.1" value="${s.peak}"></label></div>
     <div class="g2"><label class="fld">Words a minute, long<input id="wpm" type="number" value="${s.wpm}"></label><label class="fld">Words a minute, Shorts<input id="swpm" type="number" value="${s.shortWpm}"></label></div>
     <p class="dim" style="font-size:13px">No music is ever added: voice and sound effects only.</p></div>
-  <div class="card"><h2 style="margin-top:0">Instagram and Facebook (Meta)</h2>
+  <div class="card"><h2 style="margin-top:0">Instagram and Facebook (Meta)</h2><p><a class="btn" href="#connect">Open Connect</a> <span class="dim" style="font-size:13px">Connect has a button and guided steps for each account.</span></p>
     <label class="fld">Meta app ID<input id="metaAppId" value="${esc(s.metaAppId || '')}" autocomplete="off" placeholder="15-16 digit number"></label>
     <details><summary>How to set it up, free (once)</summary><ol style="font-size:14px">
       <li>In the Instagram app, switch the account to a professional account (Creator or Business) and link it to a Facebook Page you manage.</li>
       <li>Open developers.facebook.com, register as a developer, Create app → type Business. Add the products <b>Facebook Login for Business</b> and <b>Instagram</b>.</li>
-      <li>In the app's settings, add this address to App Domains and to the allowed JavaScript SDK domains: <code>${esc(location.origin)}</code>.</li>
-      <li>Paste the App ID above. In Accounts, edit an Instagram or Facebook account, choose "Meta Graph API" and press "Sign in with Facebook and pick".</li></ol>
+      <li>In Facebook Login settings add <code>${esc(location.origin + location.pathname.replace(/index\.html$/, ''))}</code> as a Valid OAuth Redirect URI and turn on Client OAuth login and Web OAuth login. Add <code>${esc(location.host)}</code> to App Domains.</li>
+      <li>Paste the App ID above, then in Connect press Continue with Facebook.</li></ol>
       <p class="dim">While the Meta app is in development mode it posts only to accounts of people who have a role on the app, which includes you. Instagram's API has no scheduled publishing, so Instagram posts go out when you press Post at the planned time; Facebook Page Reels can be scheduled. Instagram needs MP4 (H.264 + AAC) files.</p></details>
     <h3>TikTok and the others</h3><p class="dim" style="font-size:14px">TikTok's posting API keeps posts private until TikTok audits the app and needs a server for its secret, so the app sends the video to the TikTok app on your phone with the caption copied. Threads, X, WhatsApp and LinkedIn work the same way.</p></div>
   <div class="card"><h2 style="margin-top:0">Optional AI writing key</h2>

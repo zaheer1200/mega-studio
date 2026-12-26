@@ -1,6 +1,7 @@
 // App shell: navigation, routing between views, service worker for offline use.
 import { $, esc, toast } from './util.js';
-import { load, S } from './store.js';
+import { load, S, onChange, saveSettings } from './store.js';
+import { finishSignIn } from './oauth.js';
 import { loadMap } from './map.js';
 
 const ICON = {
@@ -14,26 +15,51 @@ const ICON = {
   queue: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
   analytics: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   guide: '<path d="M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-5a3 3 0 0 0-3 3"/>',
+  connect: '<path d="M9 15l6-6"/><path d="M11 6l1.5-1.5a4.2 4.2 0 0 1 6 6L17 12"/><path d="M13 18l-1.5 1.5a4.2 4.2 0 0 1-6-6L7 12"/>',
+  more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  setup: '<path d="M5 13l4 4L19 7"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/>',
 };
 export const ROUTES = [
-  ['home', 'Home'], ['channels', 'Accounts'], ['research', 'Research'], ['ideas', 'Ideas'], ['writer', 'Writer'],
-  ['studio', 'Studio'], ['thumbs', 'Thumbnails'], ['queue', 'Queue'], ['analytics', 'Analytics'], ['guide', 'Guide'], ['settings', 'Settings'],
+  ['home', 'Home'], ['research', 'Research'], ['ideas', 'Ideas'], ['writer', 'Writer'], ['studio', 'Studio'], ['thumbs', 'Thumbnails'],
+  ['queue', 'Queue'], ['connect', 'Connect'], ['channels', 'Brands'], ['analytics', 'Analytics'], ['guide', 'Guide'], ['settings', 'Settings'],
 ];
+const GROUPS = [[null, ['home']], ['Create', ['research', 'ideas', 'writer', 'studio', 'thumbs']], ['Publish', ['queue', 'connect', 'channels']], ['Grow', ['analytics', 'guide']]];
+const PHONE = ['home', 'writer', 'studio', 'queue'];
 const views = {
   home: () => import('./views/home.js'), channels: () => import('./views/accounts.js'), research: () => import('./views/research.js'),
   ideas: () => import('./views/ideas.js'), writer: () => import('./views/writer.js'), studio: () => import('./views/studio.js'),
   thumbs: () => import('./views/thumbs.js'), queue: () => import('./views/queue.js'), analytics: () => import('./views/analytics.js'),
-  guide: () => import('./views/guide.js'), settings: () => import('./views/settings.js'),
+  guide: () => import('./views/guide.js'), settings: () => import('./views/settings.js'), connect: () => import('./views/connect.js'),
+  setup: () => import('./views/setup.js'),
 };
+const LABEL = Object.fromEntries(ROUTES);
+const ico = (r) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[r] || ICON.more}</svg>`;
+const link = (r, cls = '') => `<a href="#${r}" data-r="${r}" class="${cls}">${ico(r)}<span>${LABEL[r] || r}</span></a>`;
+function drawNav() {
+  const setupLeft = !S.settings.setupDone;
+  $('#nav').innerHTML = `<div class="brand"><i>▶</i>Mega Studio</div>
+    ${GROUPS.map(([g, rs]) => `${g ? `<div class="ngroup">${g}</div>` : ''}${rs.map((r) => link(r, PHONE.includes(r) ? 'ph' : 'desk')).join('')}`).join('')}
+    <div class="sp desk"></div>${setupLeft ? `<a href="#setup" data-r="setup" class="desk setup-cta">${ico('setup')}<span>Finish setup</span></a>` : ''}${link('settings', 'desk')}
+    <a href="#" class="ph" id="moreBtn" data-r="more">${ico('more')}<span>More</span></a>`;
+  $('#moreBtn').onclick = (e) => { e.preventDefault(); openMore(); };
+}
+function openMore() {
+  const w = document.createElement('div'); w.className = 'sheet-wrap';
+  w.innerHTML = `<div class="sheet" role="dialog" aria-label="All screens"><div class="grab"></div><div class="sheet-grid">${[...ROUTES.map(([r]) => r).filter((r) => !PHONE.includes(r)), ...(S.settings.setupDone ? [] : ['setup'])].map((r) => `<a href="#${r}">${ico(r)}<span>${r === 'setup' ? 'Finish setup' : LABEL[r]}</span></a>`).join('')}</div></div>`;
+  w.onclick = (e) => { if (e.target === w || e.target.closest('a')) w.remove(); };
+  document.body.appendChild(w);
+}
 let current;
 export function go(route, arg) { location.hash = arg ? `${route}-${arg}` : route; }
 
 async function show() {
+  if (/(^#|&)(access_token|error)=/.test(location.hash)) await finishSignIn();
   const raw = location.hash.slice(1) || 'home';
   const [route, ...rest] = raw.split('-'); const arg = rest.join('-');
   const name = views[route] ? route : 'home';
-  for (const a of document.querySelectorAll('#nav a')) a.classList.toggle('on', a.dataset.r === name);
+  for (const a of document.querySelectorAll('#nav a')) a.classList.toggle('on', a.dataset.r === name || (a.dataset.r === 'more' && !PHONE.includes(name)));
+  document.body.dataset.view = name;
   try { current?.destroy?.(); } catch { /* ignore */ }
   const main = $('#main'); main.className = ''; main.scrollTop = 0;
   try {
@@ -43,8 +69,13 @@ async function show() {
 }
 
 async function boot() {
-  $('#nav').innerHTML = `<div class="brand"><i>▶</i>Mega Studio</div>` + ROUTES.map(([r, l]) => `<a href="#${r}" data-r="${r}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[r]}</svg><span>${l}</span></a>`).join('');
   try { await load(); } catch (e) { $('#main').innerHTML = `<div class="card"><h2>Storage is not available here</h2><p>This browser blocked on-device storage. Open the app from its own address (see Settings, Hosting) so it can save your work.</p><pre>${esc(e.message)}</pre></div>`; return; }
+  drawNav(); onChange((w) => { if (w === 'settings') drawNav(); });
+  const { loadTokens } = await import('./youtube.js'); const { loadMetaToken } = await import('./meta.js');
+  await Promise.all([loadTokens(), loadMetaToken()]);
+  const back = await finishSignIn();
+  // A first visit opens the setup guide; it can be closed and found again under More.
+  if (!back && !S.settings.setupDone && !S.settings.setupSeen && (!location.hash || location.hash === '#home')) { S.settings.setupSeen = true; saveSettings(); history.replaceState(null, '', '#setup'); }
   addEventListener('hashchange', show);
   await show();
   loadMap().catch(() => {});
@@ -52,7 +83,12 @@ async function boot() {
   fetch('fonts/oswald-latin-600-normal.woff2', { method: 'HEAD' }).then((r) => { if (!r.ok) throw 0; }).catch(() => {
     for (const f of ['inter@5/400.css', 'inter@5/800.css', 'oswald@5/600.css', 'bebas-neue@5/400.css', 'anton@5/400.css', 'montserrat@5/800.css', 'noto-nastaliq-urdu@5/700.css']) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://cdn.jsdelivr.net/npm/@fontsource/' + f; document.head.appendChild(l); }
   });
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    const had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').then((r) => r.update()).catch(() => {});
+    // When a new version arrives, offer a reload instead of leaving the old one on screen.
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; const b = document.createElement('div'); b.className = 'update-bar'; b.innerHTML = 'Mega Studio was updated. <button class="sm pri">Reload</button>'; b.querySelector('button').onclick = () => location.reload(); document.body.appendChild(b); });
+  }
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__install = e; });
   window.__S = S;
 }

@@ -23,11 +23,12 @@ export const PLATFORMS = {
 export const CUT_LABEL = { short: 'Short / Reel (9:16)', long: 'Long video (16:9)', teaser: 'Vertical teaser cut from the long video' };
 
 // Accounts of a brand. The brand's own YouTube channel is a virtual account "yt:<channelId>".
+export const hasYouTube = (brand) => brand?.yt !== false;
 export function brandAccounts(brand) {
-  const out = [{ id: 'yt:' + brand.id, platform: 'youtube', name: brand.name + ' (YouTube)', handle: brand.handle, brandId: brand.id, formats: ['long', 'short'], slots: [...(brand.slots?.short || []), ...(brand.slots?.long || [])], virtual: true }];
+  const out = !hasYouTube(brand) ? [] : [{ id: 'yt:' + brand.id, platform: 'youtube', name: brand.name + ' (YouTube)', handle: brand.handle, brandId: brand.id, formats: ['long', 'short'], slots: [...(brand.slots?.short || []), ...(brand.slots?.long || [])], virtual: true }];
   return out.concat(S.accounts.filter((a) => a.brandId === brand.id && a.status !== 'paused'));
 }
-export function accountById(id) { if (String(id).startsWith('yt:')) { const b = byId('channels', id.slice(3)); return b && brandAccounts(b)[0]; } return byId('accounts', id); }
+export function accountById(id) { if (String(id).startsWith('yt:')) { const b = byId('channels', id.slice(3)); return b && hasYouTube(b) ? brandAccounts(b)[0] : null; } return byId('accounts', id); }
 
 // Default routes when a brand has none: Shorts go everywhere that takes Shorts; long videos go to YouTube
 // and a vertical teaser goes to the accounts that take teasers.

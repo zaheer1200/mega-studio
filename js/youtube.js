@@ -3,6 +3,7 @@
 // resumable upload, scheduled publishing, thumbnails, playlists, captions and analytics.
 // Nothing here runs unless you press a button.
 import { S } from './store.js';
+import { kvGet, kvSet } from './db.js';
 
 const API = 'https://www.googleapis.com/youtube/v3/';
 export const hasKey = () => !!S.settings.apiKey;
@@ -90,13 +91,32 @@ function loadGIS() {
   return gis;
 }
 export function tokenFor(chId) { const t = tokens.get(chId); return t && t.exp > Date.now() + 60000 ? t.token : null; }
+// Sign-ins are kept on this device until they run out (about an hour), so a reload does not lose them.
+async function keepTokens() { try { await kvSet('ytTokens', Object.fromEntries([...tokens].filter(([, t]) => t.exp > Date.now()))); } catch { /* storage off */ } }
+export async function loadTokens() { try { const o = (await kvGet('ytTokens')) || {}; for (const [k, t] of Object.entries(o)) if (t.exp > Date.now() + 60000) tokens.set(k, t); } catch { /* storage off */ } }
+export const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
+// Same-tab sign-in: the page goes to Google's own sign-in and comes back with the access.
+// Used by Connect; the popup below is kept for sign-ins in the middle of an upload.
+export function signInRedirect(chId, hint = '', back = 'connect') {
+  if (!S.settings.oauthClientId) throw new Error('Add your Google OAuth client ID first.');
+  const state = 'yt.' + chId + '.' + Math.random().toString(36).slice(2, 10);
+  sessionStorage.setItem('ms-oauth', JSON.stringify({ kind: 'yt', chId, state, back }));
+  const q = new URLSearchParams({ client_id: S.settings.oauthClientId, redirect_uri: redirectUri(), response_type: 'token', scope: SCOPES, include_granted_scopes: 'true', prompt: 'select_account', state });
+  if (hint) q.set('login_hint', hint);
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q);
+}
+export async function acceptGoogleReturn(p, pending) {
+  if (p.get('error')) throw new Error(p.get('error') === 'access_denied' ? 'Google sign-in was not allowed. If Google said the app is in testing, your Gmail must be added as a test user in the Google project.' : 'Google sign-in failed: ' + p.get('error'));
+  tokens.set(pending.chId, { token: p.get('access_token'), exp: Date.now() + (+p.get('expires_in') || 3600) * 1000 });
+  await keepTokens(); return p.get('access_token');
+}
 export async function signIn(chId, hint = '') {
   if (!S.settings.oauthClientId) throw new Error('Add your OAuth client ID in Settings first.');
   const google = await loadGIS();
   return new Promise((res, rej) => {
     const client = google.accounts.oauth2.initTokenClient({
       client_id: S.settings.oauthClientId, scope: SCOPES, prompt: 'select_account', hint,
-      callback: (r) => { if (r.error) return rej(new Error(r.error_description || r.error)); tokens.set(chId, { token: r.access_token, exp: Date.now() + (r.expires_in || 3600) * 1000 }); res(r.access_token); },
+      callback: (r) => { if (r.error) return rej(new Error(r.error_description || r.error)); tokens.set(chId, { token: r.access_token, exp: Date.now() + (r.expires_in || 3600) * 1000 }); keepTokens(); res(r.access_token); },
       error_callback: (e) => rej(new Error(e.message || e.type || 'Sign-in was closed')),
     });
     client.requestAccessToken();

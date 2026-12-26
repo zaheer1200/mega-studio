@@ -5,8 +5,8 @@ import { $, esc, toast, modal, confirmBox } from '../util.js';
 import { S, save, remove, byId, newChannel, newAccount } from '../store.js';
 import { PLATFORMS, CUT_LABEL, brandAccounts, effectiveRoutes, accountById } from '../platforms.js';
 import { edit as editBrand } from './channels.js';
-import { signIn, myChannel, tokenFor } from '../youtube.js';
-import { metaTargets, metaSignedIn } from '../meta.js';
+import { signInRedirect } from '../youtube.js';
+import { metaTargets, metaSignedIn, igTokenDaysLeft } from '../meta.js';
 
 const badge = (p) => `<span class="pill" style="border-color:${esc(PLATFORMS[p]?.color || '#666')};color:var(--ink)"><span class="dot" style="background:${esc(PLATFORMS[p]?.color || '#666')}"></span>${esc(PLATFORMS[p]?.label || p)}</span>`;
 
@@ -15,8 +15,8 @@ export async function render(main) {
   ${S.channels.map((b) => {
     const accs = brandAccounts(b); const routes = effectiveRoutes(b);
     return `<div class="card" style="border-top:3px solid ${esc(b.color)};margin-bottom:14px">
-      <div class="row"><h2 style="margin:0">${esc(b.name)}</h2><span class="pill">${b.status === 'paused' ? 'Paused' : 'Active'}</span><span class="sp"></span><button class="sm" data-editb="${b.id}">Edit brand</button><button class="sm" data-yt="${b.id}">${tokenFor(b.id) ? 'YouTube signed in' : 'Link YouTube'}</button><button class="sm" data-routes="${b.id}">Routes</button><button class="sm pri" data-adda="${b.id}">Add account</button></div>
-      <p class="dim" style="font-size:13px">${esc(b.niche)} · ${b.dailyLong} long + ${b.dailyShort} Shorts a day${b.ytTitle ? ' · YouTube: ' + esc(b.ytTitle) : ''}</p>
+      <div class="row"><h2 style="margin:0">${esc(b.name)}</h2><span class="pill">${b.status === 'paused' ? 'Paused' : 'Active'}</span><span class="sp"></span><button class="sm" data-editb="${b.id}">Edit brand</button>${b.yt === false ? '' : `<button class="sm" data-yt="${b.id}">${b.ytChannelId ? 'YouTube linked' : 'Link YouTube'}</button>`}<button class="sm" data-routes="${b.id}">Routes</button><button class="sm pri" data-adda="${b.id}">Add account</button></div>
+      <p class="dim" style="font-size:13px">${esc(b.niche)} · ${b.dailyLong} long + ${b.dailyShort} Shorts a day${b.yt === false ? ' · no YouTube channel' : b.ytTitle ? ' · YouTube: ' + esc(b.ytTitle) : ''}</p>
       <div class="scroll"><table><thead><tr><th>Account</th><th>Takes</th><th>Posting times</th><th>How it posts</th><th></th></tr></thead><tbody>
       ${accs.map((a) => `<tr><td>${badge(a.platform)} <b>${esc(a.name)}</b>${a.handle ? `<div class="dim" style="font-size:12px">${esc(a.handle)}</div>` : ''}</td><td style="font-size:13px">${a.formats.map((f) => esc(CUT_LABEL[f] || f)).join('<br>')}</td><td>${esc((a.slots || []).join(', ') || '-')}${a.delayMin ? `<div class="dim" style="font-size:12px">${a.delayMin} min after YouTube</div>` : ''}</td><td style="font-size:13px">${a.platform === 'youtube' ? 'Upload from the app' : (a.method === 'api' && (a.igId || a.pageId) ? 'Meta API (linked)' : a.method === 'api' ? 'Meta API (not linked yet)' : 'Share to the app')}</td><td>${a.virtual ? '' : `<button class="sm" data-edita="${a.id}">Edit</button>`}</td></tr>`).join('')}
       </tbody></table></div>
@@ -34,11 +34,11 @@ export async function render(main) {
     if (d.adda) editAccount(newAccount({ brandId: d.adda }), main, true);
     if (d.edita) editAccount(byId('accounts', d.edita), main);
     if (d.routes) editRoutes(byId('channels', d.routes), main);
-    if (d.yt) { const c = byId('channels', d.yt); try { const tok = await signIn(c.id); const me = await myChannel(tok); if (me) { c.ytChannelId = me.id; c.ytTitle = me.snippet.title; await save('channels', c); toast('Linked to ' + me.snippet.title); render(main); } } catch (er) { toast(er.message, 6000); } }
+    if (d.yt) { try { signInRedirect(d.yt, '', 'channels'); } catch (er) { toast(er.message, 6000); } }
   };
 }
 
-async function editAccount(a, main, isNew = false) {
+export async function editAccount(a, main, isNew = false, after = render) {
   const res = await modal({ title: isNew ? 'Add account' : 'Account', wide: true, body: `
     <div class="g2"><label class="fld">Platform<select id="pf">${Object.entries(PLATFORMS).filter(([k]) => k !== 'youtube').map(([k, p]) => `<option value="${k}" ${k === a.platform ? 'selected' : ''}>${p.label}</option>`).join('')}</select></label>
     <label class="fld">Brand<select id="br">${S.channels.map((c) => `<option value="${c.id}" ${c.id === a.brandId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
@@ -48,12 +48,14 @@ async function editAccount(a, main, isNew = false) {
     <label class="fld">Hashtags for this account<input id="ht" value="${esc(a.hashtags || '')}" placeholder="#maps #history"></label>
     <label class="fld">Closing line in captions<input id="cta" value="${esc(a.cta || '')}" placeholder="Full video on YouTube."></label>
     <div class="g2"><label class="fld">How it posts<select id="md"><option value="share">Share to the app on my phone</option><option value="api" ${a.method === 'api' ? 'selected' : ''}>Meta Graph API (Instagram, Facebook Page)</option></select></label><label class="fld">Status<select id="st"><option value="active">Active</option><option value="paused" ${a.status === 'paused' ? 'selected' : ''}>Paused</option></select></label></div>
-    <div id="metaBox" class="card" style="padding:10px"><b>Meta link</b> <span class="dim" id="mlinked">${a.igId ? 'Instagram account ' + esc(a.igUsername || a.igId) : a.pageId ? 'Page ' + esc(a.pageName || a.pageId) : 'not linked'}</span><div class="row" style="margin-top:6px"><button class="sm" id="mlink">Sign in with Facebook and pick</button></div><div id="mlist"></div></div>
+    <div id="metaBox" class="card" style="padding:10px"><b>Meta link</b> <span class="dim" id="mlinked">${a.igId ? 'Instagram account @' + esc(a.igUsername || a.igId) + (a.igToken ? ` (Instagram token, ${igTokenDaysLeft(a) ?? '?'} days left, renews itself)` : ' (through Facebook)') : a.pageId ? 'Page ' + esc(a.pageName || a.pageId) : 'not linked'}</span><div class="row" style="margin-top:6px"><button class="sm pri" id="mtok">Connect with an Instagram token</button><button class="sm" id="mlink">Sign in with Facebook and pick</button>${a.igId || a.pageId ? '<button class="sm danger" id="munlink">Disconnect</button>' : ''}</div><div id="mlist"></div></div>
     <label class="fld" style="margin-top:8px">Notes<input id="nt" value="${esc(a.note || '')}"></label>`,
     actions: [...(isNew ? [] : [{ label: 'Delete', danger: true, value: 'del' }]), { label: 'Cancel', value: null }, { label: 'Save', primary: true, value: (w) => w }],
-    onOpen: (w) => {
-      const sync = () => { const pf = w.querySelector('#pf').value; w.querySelector('#metaBox').hidden = !['instagram', 'facebook'].includes(pf); };
+    onOpen: (w, close) => {
+      const sync = () => { const pf = w.querySelector('#pf').value; w.querySelector('#metaBox').hidden = !['instagram', 'facebook'].includes(pf); w.querySelector('#mtok').hidden = pf !== 'instagram'; };
       w.querySelector('#pf').onchange = sync; sync();
+      w.querySelector('#mtok').onclick = async () => { const { connectInstagram } = await import('./connect.js'); close?.(null); connectInstagram(a.brandId, after.bind(null, main), a); };
+      w.querySelector('#munlink') && (w.querySelector('#munlink').onclick = async () => { Object.assign(a, { igId: '', igUsername: '', igToken: '', igTokenAt: 0, igTokenExp: 0, pageId: '', pageName: '', method: 'share' }); await save('accounts', a); toast('Disconnected. It posts by Share until you connect it again.'); close?.(null); after(main); });
       w.querySelector('#mlink').onclick = async () => {
         try {
           const list = await metaTargets(); const pf = w.querySelector('#pf').value;
@@ -64,13 +66,13 @@ async function editAccount(a, main, isNew = false) {
       };
     },
   });
-  if (res === 'del') { if (await confirmBox('Remove this account?', 'Its planned posts stay on the videos until you remove them.', 'Remove', true)) { await remove('accounts', a.id); render(main); } return; }
+  if (res === 'del') { if (await confirmBox('Remove this account?', 'Its planned posts stay on the videos until you remove them.', 'Remove', true)) { await remove('accounts', a.id); after(main); } return; }
   if (!res) return;
   const q = (id) => res.querySelector('#' + id).value;
   const slots = q('sl').split(',').map((x) => x.trim()).filter((x) => /^\d{1,2}:\d{2}$/.test(x)).map((x) => x.padStart(5, '0'));
   Object.assign(a, { platform: q('pf'), brandId: q('br'), name: q('nm') || `${byId('channels', q('br'))?.name} on ${PLATFORMS[q('pf')].label}`, handle: q('hd'), slots, delayMin: +q('dl') || 0, hashtags: q('ht'), cta: q('cta'), method: q('md'), status: q('st'), note: q('nt'), formats: [...res.querySelectorAll('[data-f]')].filter((x) => x.checked).map((x) => x.dataset.f) });
   if (!a.formats.length) a.formats = ['short'];
-  await save('accounts', a); render(main);
+  await save('accounts', a); after(main);
   if (a.method === 'api' && !metaSignedIn() && !a.igId && !a.pageId) toast('Link the Meta account when you are ready: Settings has the one-time Meta app steps.', 6000);
 }
 

@@ -1,38 +1,63 @@
-// Home: today for every channel, what to do next, progress to the payout bar.
-import { $, esc, localDate, parseLocalDT } from '../util.js';
+// Home: what to do today, setup progress, quick actions, every brand's schedule and the payout bar.
+import { esc, localDate, parseLocalDT } from '../util.js';
 import { S, channelOf, STAGE_LABEL } from '../store.js';
 import { YPP, TIPS } from '../knowledge.js';
 import { slotsOn } from './queue.js';
 import { go } from '../app.js';
-import { dueNow, PLATFORMS } from '../platforms.js';
+import { dueNow, allPosts } from '../platforms.js';
+import { setupChecks, pmark } from './connect.js';
+
+const hello = (h) => (h < 5 ? 'Working late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening');
 
 export async function render(main) {
   const today = localDate(); const now = new Date();
   const afterFeb = now >= new Date(YPP.after.from); const bar = afterFeb ? YPP.after : YPP.before;
   const allTips = Object.entries(TIPS).flatMap(([k, a]) => a.map((t) => [k, t]));
   const tip = allTips[Math.floor(now.getTime() / 864e5) % allTips.length];
-  const next = S.videos.filter((v) => !['published', 'scheduled'].includes(v.stage)).sort((a, b) => (a.publishAt || '9').localeCompare(b.publishAt || '9')).slice(0, 6);
-  const step = (v) => ({ idea: 'Write the script', script: 'Make the voices', voice: 'Build the video', edit: 'Export the video', thumbnail: 'Make the thumbnail', ready: 'Upload' }[v.stage]);
+  const open = S.videos.filter((v) => !['published', 'scheduled'].includes(v.stage));
+  const next = [...open].sort((a, b) => (a.publishAt || '9').localeCompare(b.publishAt || '9')).slice(0, 6);
+  const step = (v) => ({ idea: 'Write the script', script: 'Make the voice', voice: 'Build the video', edit: 'Export the video', thumbnail: 'Make the thumbnail', ready: 'Upload or post' }[v.stage]);
+  const checks = setupChecks(); const left = checks.filter((c) => !c.done);
+  const week = new Date(now.getTime() + 7 * 864e5);
+  const scheduled = S.videos.filter((v) => v.publishAt && parseLocalDT(v.publishAt) >= now && parseLocalDT(v.publishAt) <= week).length;
+  const posts = allPosts().filter(({ p }) => (p.at || '').startsWith(today));
+  const due = dueNow(90);
+  const connected = S.channels.filter((c) => c.yt !== false && c.ytChannelId).length + S.accounts.filter((a) => a.status !== 'paused' && a.method === 'api' && (a.igId || a.pageId)).length;
+
   main.innerHTML = `
-  <div class="view-head"><div><h1>Today</h1><p class="dim">${now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })} · ${S.channels.length} channels</p></div><span class="sp"></span><button class="pri" data-go="queue">Open the queue</button><button data-go="research">Find ideas</button></div>
-  <div class="grid">${S.channels.map((ch) => {
-    const slots = [...slotsOn(ch, now, 'long').map((s) => [s, 'long']), ...slotsOn(ch, now, 'short').map((s) => [s, 'short'])].sort((a, b) => a[0] - b[0]);
+  <div class="hero"><div><p class="dim">${now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${hello(now.getHours())}</h1></div><span class="sp"></span>
+    <button class="pri lg" data-go="ideas">+ New video</button><button class="lg" data-go="queue">Open the queue</button></div>
+  ${left.length && !S.settings.setupDone ? `<div class="card setup-card"><div class="ring" style="--p:${Math.round((checks.length - left.length) / checks.length * 100)}"><b>${checks.length - left.length}/${checks.length}</b></div><div class="sp"><h3>Finish setting up</h3><p class="dim">Next: ${esc(left[0].label)}</p></div><button class="pri" data-go="setup-${left[0].step}">Continue</button></div>` : ''}
+  <div class="stats">
+    <div class="stat"><span>In progress</span><b>${open.length}</b></div>
+    <div class="stat"><span>Scheduled this week</span><b>${scheduled}</b></div>
+    <div class="stat"><span>Posts planned today</span><b>${posts.length}</b></div>
+    <button class="stat" data-go="connect"><span>Accounts connected</span><b>${connected}</b></button>
+  </div>
+  ${due.length ? `<div class="card due"><h3>${due.length} post${due.length > 1 ? 's are' : ' is'} due now</h3>${due.map(({ v, p, acc }) => `<div class="lrow">${pmark(acc?.platform || 'other', 28)}<div class="sp"><b>${esc(v.title)}</b><small>${esc(acc?.name || '')} · ${esc(p.at.slice(11))}</small></div></div>`).join('')}<button class="pri sm" data-go="queue-posts">Open the posts</button></div>` : ''}
+  <div class="quick">${[['research', 'Find ideas', 'Breakouts and trends'], ['writer', 'Write a script', 'Hooks, titles and checks'], ['studio', 'Open the Studio', 'Edit and export'], ['thumbs', 'Make a thumbnail', 'Templates per brand'], ['connect', 'Connect accounts', 'YouTube, Instagram and more']].map(([r, t, d]) => `<button class="qa" data-go="${r}"><b>${t}</b><span>${d}</span></button>`).join('')}</div>
+  <h2>Today for each brand</h2>
+  <div class="grid">${S.channels.filter((c) => c.status !== 'paused').map((ch) => {
+    const yt = ch.yt !== false;
+    const slots = [...slotsOn(ch, now, 'long').map((s) => [s, yt ? 'Long video' : 'Video']), ...slotsOn(ch, now, 'short').map((s) => [s, yt ? 'Short' : 'Video'])].sort((a, b) => a[0] - b[0]);
     const vids = S.videos.filter((v) => v.channelId === ch.id && (v.publishAt || '').startsWith(today));
-    const done = vids.filter((v) => ['scheduled', 'published'].includes(v.stage)).length;
-    const goal = (+ch.dailyLong || 0) + (+ch.dailyShort || 0);
-    const st = ch.stats || {}; const hrsP = Math.min(100, (st.hours || 0) / bar.hours * 100), subP = Math.min(100, (st.subs || 0) / bar.subs * 100), shP = Math.min(100, (st.shortsViews || 0) / bar.shorts * 100);
-    return `<div class="card" style="border-top:3px solid ${esc(ch.color)}"><div class="row"><h3 style="margin:0">${esc(ch.name)}</h3><span class="sp"></span><span class="pill">${done}/${goal} today</span></div>
-      <p class="dim" style="font-size:13px">${esc(ch.niche)}</p>
-      ${slots.map(([s, f]) => { const v = vids.find((x) => parseLocalDT(x.publishAt).getTime() === s.getTime()); return `<div class="row" style="font-size:13px;border-bottom:1px solid var(--line);padding:4px 0"><b style="width:46px">${s.toTimeString().slice(0, 5)}</b><span>${f}</span><span class="sp"></span>${v ? `<a href="#writer-${v.id}">${esc(v.title || '(untitled)')}</a> <span class="pill">${STAGE_LABEL[v.stage]}</span>` : '<span class="dim">empty</span>'}</div>`; }).join('') || '<p class="dim">No posting slots set.</p>'}
-      <h3>Payout bar (${afterFeb ? 'from 1 Feb 2027' : 'until 31 Jan 2027'})</h3>
-      <div style="font-size:12px" class="dim">Subscribers ${(st.subs || 0).toLocaleString()} / ${bar.subs.toLocaleString()}</div><div class="bar"><i style="width:${subP}%"></i></div>
-      <div style="font-size:12px;margin-top:4px" class="dim">Watch hours ${(st.hours || 0).toLocaleString()} / ${bar.hours.toLocaleString()}</div><div class="bar"><i style="width:${hrsP}%;background:var(--acc2)"></i></div>
-      <div style="font-size:12px;margin-top:4px" class="dim">or Shorts views ${(st.shortsViews || 0).toLocaleString()} / ${(bar.shorts / 1e6)}M</div><div class="bar"><i style="width:${shP}%;background:var(--blue)"></i></div>
+    const accs = S.accounts.filter((a) => a.brandId === ch.id && a.status !== 'paused');
+    const st = ch.stats || {}; const pct = (a, b) => Math.min(100, (a || 0) / b * 100);
+    return `<div class="card bcard" style="--bc:${esc(ch.color)}"><div class="row"><h3>${esc(ch.name)}</h3><span class="sp"></span><span class="marks">${yt ? pmark('youtube', 22) : ''}${accs.map((a) => pmark(a.platform, 22)).join('')}</span></div>
+      <p class="dim small">${esc(ch.niche)}</p>
+      ${slots.map(([s, f]) => { const v = vids.find((x) => parseLocalDT(x.publishAt).getTime() === s.getTime()); return `<div class="slotrow"><b>${s.toTimeString().slice(0, 5)}</b><span class="dim">${f}</span><span class="sp"></span>${v ? `<a href="#writer-${v.id}">${esc(v.title || '(untitled)')}</a> <span class="pill">${STAGE_LABEL[v.stage]}</span>` : '<span class="mute">Free</span>'}</div>`; }).join('') || '<p class="dim small">No posting time set.</p>'}
+      ${yt ? `<details class="payout"><summary>YouTube payout progress</summary>
+        <div class="pbar"><span>Subscribers ${(st.subs || 0).toLocaleString()} / ${bar.subs.toLocaleString()}</span><div class="bar"><i style="width:${pct(st.subs, bar.subs)}%"></i></div></div>
+        <div class="pbar"><span>Watch hours ${(st.hours || 0).toLocaleString()} / ${bar.hours.toLocaleString()}</span><div class="bar"><i style="width:${pct(st.hours, bar.hours)}%;background:var(--acc2)"></i></div></div>
+        <div class="pbar"><span>or Shorts views ${(st.shortsViews || 0).toLocaleString()} / ${bar.shorts / 1e6}M</span><div class="bar"><i style="width:${pct(st.shortsViews, bar.shorts)}%;background:var(--blue)"></i></div></div>
+        <small class="dim">${afterFeb ? 'Rules from 1 Feb 2027' : 'Rules until 31 Jan 2027'}</small></details>` : ''}
     </div>`;
   }).join('')}</div>
-  ${(() => { const due = dueNow(90); return due.length ? `<div class="card" style="border-color:var(--acc);margin-top:14px"><h3 style="margin-top:0">${due.length} post${due.length > 1 ? 's are' : ' is'} due on other accounts</h3>${due.map(({ v, p, acc }) => `<div class="row" style="font-size:14px;padding:3px 0"><span class="dot" style="background:${(PLATFORMS[acc?.platform] || PLATFORMS.other).color}"></span><b>${esc(p.at.slice(11))}</b> ${esc(acc?.name || '')}: ${esc(v.title)}</div>`).join('')}<button class="pri sm" data-go="queue" style="margin-top:6px">Open the posts</button></div>` : ''; })()}
   <h2>Next steps</h2>
-  ${next.length ? `<table><tbody>${next.map((v) => `<tr style="cursor:pointer" data-v="${v.id}"><td><b>${esc(step(v) || '')}</b></td><td>${esc(v.title || '(untitled)')}</td><td class="dim">${esc(channelOf(v)?.name || '')}</td><td>${v.publishAt ? parseLocalDT(v.publishAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nothing in progress. Press Autopilot in the Queue, or start from an idea.</div>'}
-  <div class="card" style="margin-top:16px"><span class="pill">${esc(tip[0])}</span><p style="font-size:17px;margin-top:8px">${esc(tip[1])}</p></div>`;
-  main.onclick = (e) => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); const v = e.target.closest('[data-v]'); if (v) go(v.dataset.v ? 'writer' : 'home', v.dataset.v); };
+  ${next.length ? `<div class="list">${next.map((v) => `<button class="litem" data-v="${v.id}"><span class="stage s-${v.stage}">${esc(STAGE_LABEL[v.stage])}</span><div class="sp"><b>${esc(v.title || '(untitled)')}</b><small>${esc(step(v) || '')} · ${esc(channelOf(v)?.name || '')}</small></div><span class="dim small">${v.publishAt ? parseLocalDT(v.publishAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</span></button>`).join('')}</div>` : '<div class="empty"><b>Nothing in progress</b><br>Press New video, or let Autopilot in the Queue fill today\'s slots.</div>'}
+  <div class="card tip"><span class="pill">${esc(tip[0])}</span><p>${esc(tip[1])}</p></div>`;
+  main.onclick = (e) => {
+    const g = e.target.closest('[data-go]'); if (g) { const [r, a] = g.dataset.go.split('-'); go(r, a); return; }
+    const v = e.target.closest('[data-v]'); if (v) go('writer', v.dataset.v);
+  };
 }

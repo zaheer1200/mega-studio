@@ -40,6 +40,8 @@ export const blobKeys = () => tx('blobs', 'readonly', (s) => s.getAllKeys());
 export async function exportAll(withMedia = false) {
   const out = { app: 'mega-studio', version: 1, at: new Date().toISOString() };
   for (const s of ['channels', 'videos', 'ideas', 'projects', 'uploads', 'accounts']) out[s] = await all(s);
+  // Sign-in tokens stay on this device: a backup file never carries them.
+  out.accounts = out.accounts.map(({ igToken, igTokenAt, igTokenExp, ...a }) => a);
   out.settings = await kvGet('settings');
   if (withMedia) {
     out.blobs = {};
@@ -51,7 +53,7 @@ export async function exportAll(withMedia = false) {
   return out;
 }
 export async function importAll(data) {
-  for (const s of ['channels', 'videos', 'ideas', 'projects', 'uploads', 'accounts']) for (const o of data[s] || []) await put(s, o);
+  for (const s of ['channels', 'videos', 'ideas', 'projects', 'uploads', 'accounts']) for (const o of data[s] || []) { if (s === 'accounts') { const cur = await get(s, o.id); if (cur?.igToken && !o.igToken) Object.assign(o, { igToken: cur.igToken, igTokenAt: cur.igTokenAt, igTokenExp: cur.igTokenExp }); } await put(s, o); }
   if (data.settings) await kvSet('settings', data.settings);
   for (const [k, v] of Object.entries(data.blobs || {})) await blobSet(k, b64ToBlob(v.data, v.type));
 }

@@ -23,7 +23,8 @@ export function nextSlot(ch, format, after = new Date(Date.now() + 20 * 60000)) 
 }
 
 let tab = 'board', weekOff = 0;
-export async function render(main) {
+export async function render(main, arg) {
+  if (['board', 'cal', 'up', 'posts', 'log'].includes(arg)) tab = arg;
   main.innerHTML = `<div class="view-head"><div><h1>Queue</h1><p class="dim">Plan, schedule and upload for every channel. Nothing goes to YouTube until you press Upload.</p></div><span class="sp"></span>
     <button id="auto" class="pri">Autopilot: make today's videos</button><button id="nv">New video</button></div>
     <div class="tabs" id="qt">${[['board', 'Board'], ['cal', 'Calendar'], ['up', 'Ready to upload'], ['posts', 'Other accounts'], ['log', 'Upload log']].map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="qb"></div>`;
@@ -70,9 +71,10 @@ function calendar(el, main) {
   };
 }
 function uploads(el, main) {
-  const ready = S.videos.filter((v) => ['ready', 'thumbnail', 'edit'].includes(v.stage) && v.exportBlobId).sort((a, b) => (a.publishAt || '9').localeCompare(b.publishAt || '9'));
+  const ready = S.videos.filter((v) => ['ready', 'thumbnail', 'edit'].includes(v.stage) && v.exportBlobId && channelOf(v)?.yt !== false).sort((a, b) => (a.publishAt || '9').localeCompare(b.publishAt || '9'));
   const today = S.settings.uploadsToday.date === localDate() ? S.settings.uploadsToday.n : 0;
   el.innerHTML = `<div class="row" style="margin-bottom:10px"><span class="pill">Uploaded today: ${today}</span><span class="dim" style="font-size:13px">Google sets a daily upload limit for each Cloud project; the Cloud console shows yours.</span><span class="sp"></span>${ready.length > 1 ? `<button class="pri" id="all">Upload all ${ready.length}…</button>` : ''}</div>
+  ${(() => { const other = S.videos.filter((v) => v.exportBlobId && channelOf(v)?.yt === false && !['published'].includes(v.stage)); return other.length ? `<p class="dim" style="font-size:13px">${other.length} finished video${other.length > 1 ? 's are' : ' is'} for brands with no YouTube channel; they post from the Other accounts tab.</p>` : ''; })()}
   ${ready.length ? `<div class="grid">${ready.map((v) => { const ch = channelOf(v); return `<div class="card"><h3 style="margin-top:0">${esc(v.title || '(untitled)')}</h3><p class="dim">${esc(ch?.name)} · ${v.format === 'long' ? 'Long' : 'Short'} · ${fmtTime(v.exportMeta?.dur || 0)} · ${fmtBytes(v.exportMeta?.size || 0)}<br>${v.publishAt ? 'Scheduled for ' + parseLocalDT(v.publishAt).toLocaleString() : 'Publishes as ' + v.privacy + ' on upload'}<br>${v.thumbBlobId ? 'Thumbnail ready' : 'No thumbnail yet'} · ${tokenFor(ch?.id) ? 'Signed in' : 'Sign-in needed'}</p><div class="row"><button class="pri sm" data-up="${v.id}">Check and upload</button><button class="sm" data-dl="${v.id}">Save file</button><button class="sm" data-ed="${v.id}">Edit</button></div></div>`; }).join('')}</div>` : '<div class="empty">No exported videos waiting. Export a video in the Studio and it appears here.</div>'}`;
   el.onclick = async (e) => {
     const d = e.target.dataset;
@@ -94,6 +96,7 @@ function packageHtml(v) {
 }
 export async function uploadOne(v, batch = false) {
   const ch = channelOf(v);
+  if (ch?.yt === false) { toast(`${ch.name} has no YouTube channel. Post it from the Other accounts tab.`, 6000); return false; }
   if (!v.title) { toast('Give the video a title first (Writer)'); return false; }
   if (v.publishAt && parseLocalDT(v.publishAt) < new Date(Date.now() + 15 * 60000)) { toast('The publish time is in the past or too close. Pick a later slot.'); return false; }
   if (!batch && !(await modal({ title: 'Upload this video?', wide: true, body: packageHtml(v) + '<p class="dim">This sends the file to YouTube from this device. You can change everything later in YouTube Studio.</p>', actions: [{ label: 'Cancel', value: false }, { label: 'Upload now', primary: true, value: true }] }))) return false;
