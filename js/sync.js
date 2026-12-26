@@ -8,7 +8,7 @@ import * as db from './db.js';
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata openid email';
 const FILE = 'mega-studio-sync.json';
 const STORES = ['channels', 'videos', 'ideas', 'projects', 'uploads', 'accounts'];
-const SECRET = ['igToken', 'igTokenAt', 'igTokenExp', 'approveCode'];
+const SECRET = ['igToken', 'igTokenAt', 'igTokenExp'];
 let tok = null;
 
 export async function loadSync() { try { const t = await db.kvGet('driveUser'); if (t?.exp > Date.now() + 60000) tok = t; } catch { /* storage off */ } }
@@ -42,7 +42,8 @@ async function findFile() {
   const r = await drive(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id,modifiedTime)&q=${encodeURIComponent(`name='${FILE}'`)}`);
   return (await r.json()).files?.[0] || null;
 }
-const clean = (store, o) => { const c = { ...o }; if (store === 'accounts') for (const k of SECRET) delete c[k]; if (store === 'videos' && c.posts) c.posts = c.posts.map((p) => { const q = { ...p }; delete q.approveCode; return q; }); return c; };
+// Instagram tokens stay on the device. Approval codes do sync, so an approval email can be opened on either device.
+const clean = (store, o) => { const c = { ...o }; if (store === 'accounts') for (const k of SECRET) delete c[k]; return c; };
 
 // Pull, merge (the newer copy of each item wins; deletions carry over), then push the result.
 export async function syncNow() {

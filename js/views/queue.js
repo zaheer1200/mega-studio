@@ -134,12 +134,13 @@ function posts(el, main) {
     return `<div class="postcard ${due ? 'due' : ''}">${pmark(acc?.platform || 'other', 40)}<div class="sp"><div class="row"><b>${esc(acc?.name || 'Removed account')}</b>${statusChip(p)}${due ? '<span class="chip warn">Due now</span>' : ''}</div>
       <small>${p.at ? parseLocalDT(p.at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'No time set'} · ${esc(v.title || '(untitled)')} · ${p.cut === 'teaser' ? 'vertical teaser' : 'main video'}</small>
       <p class="cap">${esc((p.caption || '').slice(0, 160))}${(p.caption || '').length > 160 ? '…' : ''}</p></div>
-      <div class="pbtns"><button class="sm" data-pe="${i}">Edit</button>${isOpen(p) && p.status !== 'held' ? `<button class="sm pri" data-pp="${i}">${p.status === 'shared' ? 'Share again' : 'Post'}</button>` : ''}${p.status === 'shared' ? `<button class="sm" data-pd="${i}">Mark posted</button>` : ''}${isOpen(p) ? `<button class="sm ghost" data-ph="${i}">${p.status === 'held' ? 'Resume' : 'Hold'}</button>` : ''}</div></div>`; }).join('')}</div>`
+      <div class="pbtns"><button class="sm" data-pe="${i}">Edit</button>${p.caption ? `<button class="sm ghost" data-pc="${i}">Copy caption</button>` : ''}${isOpen(p) && p.status !== 'held' ? `<button class="sm pri" data-pp="${i}">${p.status === 'shared' ? 'Share again' : 'Post'}</button>` : ''}${p.status === 'shared' ? `<button class="sm" data-pd="${i}">Mark posted</button>` : ''}${isOpen(p) ? `<button class="sm ghost" data-ph="${i}">${p.status === 'held' ? 'Resume' : 'Hold'}</button>` : ''}</div></div>`; }).join('')}</div>`
     : `<div class="empty">${all.length ? 'Nothing here.' : 'No posts planned for other accounts yet. Add accounts on Connect, then press Make the plan on a video (Writer, Where it goes).'}</div>`}`;
   el.onclick = async (e) => {
     const f = e.target.closest('[data-f]'); if (f) { postFilter = f.dataset.f; posts(el, main); return; }
     if (e.target.id === 'planAll') { for (const v of unplanned) { v.posts = planPosts(v); await save('videos', v); } posts(el, main); return; }
-    const d = e.target.dataset; const r = rows[+(d.pp ?? d.pd ?? d.pe ?? d.ph)]; if (!r) return;
+    const d = e.target.dataset; const r = rows[+(d.pp ?? d.pd ?? d.pe ?? d.ph ?? d.pc)]; if (!r) return;
+    if (d.pc != null) { const { copyText } = await import('../util.js'); copyText(r.p.caption); return; }
     if (d.pe != null) await editPost(r.v, r.p);
     if (d.pp != null) await postNow(r.v, r.p);
     if (d.pd != null) await markPosted(r.v, r.p);

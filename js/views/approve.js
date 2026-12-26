@@ -6,9 +6,14 @@ import { postNow } from '../publish.js';
 import { go } from '../app.js';
 
 export async function render(main, arg) {
-  const r = await applyApproval(arg);
+  let r = await applyApproval(arg);
+  if (r.status === 'missing') {
+    // The plan may have been made on your other device: fetch the newest copy through sync, then try again.
+    const sync = await import('../sync.js');
+    if (sync.syncReady()) { main.innerHTML = '<p class="dim">Getting the newest plan from your other device…</p>'; try { await sync.syncNow(); r = await applyApproval(arg); } catch { /* fall through */ } }
+  }
   history.replaceState(null, '', '#approve');
-  if (r.status === 'missing') { main.innerHTML = `<div class="card" style="max-width:560px"><h1>This post is on another device</h1><p class="dim">The video and its plan are saved on the device where you made it. Open the approval email there and press Approve again.</p><button class="pri" data-go="home">Go to Home</button></div>`; }
+  if (r.status === 'missing') { main.innerHTML = `<div class="card" style="max-width:560px"><h1>This post is on another device</h1><p class="dim">The video and its plan are saved on the device where you made it. Open the approval email there and press Approve again, or turn on sync in Settings on both devices.</p><button class="pri" data-go="home">Go to Home</button></div>`; }
   else if (r.status === 'badcode') { main.innerHTML = `<div class="card" style="max-width:560px"><h1>This link is not valid</h1><p class="dim">It does not match the post's approval code, so nothing changed. Use the newest approval email.</p><button class="pri" data-go="home">Go to Home</button></div>`; }
   else {
     const acc = accountById(r.p.accountId); const ok = r.status === 'approved';
