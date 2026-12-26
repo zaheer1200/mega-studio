@@ -81,7 +81,8 @@ export async function buildProject(video, channel, { captions = video.format !==
       else if (!sc.country) T('Sound effects').clips.push(newClip('sfx', p, { start: t0 + 0.05, dur: 0.3, sfx: i === 0 ? 'impact' : 'pop', gain: -9 }));
     }
     if (sc.sfx && sc.sfx !== 'none' && !['whoosh', 'pop'].includes(sc.sfx)) T('Sound effects').clips.push(newClip('sfx', p, { start: t0, dur: 1, sfx: sc.sfx, gain: -9 }));
-    const who = (/^\s*([AB])\s*:/i.exec(sc.vo || '') || [])[1]?.toUpperCase();
+    // A scene can hold lines from both friends: each friend shows for their own share of the scene.
+    for (const { who, s: segS, d: segD } of speakerSegments(sc.vo, t0, dur)) { const t0 = segS, dur = segD;
     if (who && pics[who]) { const fc = newClip('image', p, { start: t0, dur, name: `Friend ${who}`, blobId: pics[who], fit: 'contain', props: fmt === 'short' ? { x: W * (who === 'A' ? 0.28 : 0.72), y: H * 0.46, scale: 0.5 } : { x: W * (who === 'A' ? 0.15 : 0.85), y: H * 0.66, scale: 0.6 }, anim: { in: { type: 'pop', dur: 0.25 }, out: { type: 'fade', dur: 0.15 } } });
       // A gentle bob while the friend talks, so the picture feels alive.
       const y0 = fc.props.y, amp = H * 0.006; fc.kf.y = []; for (let t = 0, i = 0; t <= dur + 0.01; t += 0.45, i++) fc.kf.y.push({ t: +t.toFixed(3), v: i % 2 ? y0 - amp : y0, e: 'inOut' });
@@ -91,14 +92,14 @@ export async function buildProject(video, channel, { captions = video.format !==
       // Drawn friends also have an open-mouth picture: it flickers on top while they talk.
       if (pics[who + 'o']) { const oc = structuredClone(fc); oc.id = uid('c_'); oc.name = `Friend ${who} talking`; oc.blobId = pics[who + 'o']; oc.kf.opacity = [{ t: 0, v: 0, e: 'hold' }];
         let i = 0; for (let t = 0.25; t < dur - 0.2; t += 0.12 + ((i * 37) % 5) * 0.02, i++) oc.kf.opacity.push({ t: +t.toFixed(3), v: i % 2 ? 0 : 1, e: 'hold' });
-        oc.kf.opacity.push({ t: +Math.max(0.3, dur - 0.15).toFixed(3), v: 0, e: 'hold' }); oc.props.opacity = 0; T('Media').clips.push(oc); } }
+        oc.kf.opacity.push({ t: +Math.max(0.3, dur - 0.15).toFixed(3), v: 0, e: 'hold' }); oc.props.opacity = 0; T('Media').clips.push(oc); } } }
     if (sc.voiceBlobId) T('Voice').clips.push(newClip('voice', p, { start: t0, dur: sc.voiceDur, blobId: sc.voiceBlobId, name: `Voice ${i + 1}`, text: spokenText(sc.vo) }));
     else if (sc.vo) T('Voice').clips.push(newClip('voice', p, { start: t0, dur: dur - 0.15, name: `Voice ${i + 1} (needs audio)`, text: spokenText(sc.vo) }));
   });
   if (captions) {
-    const items = []; video.scenes.forEach((sc, i) => { if (!sc.vo) return; const mine = makeCaptionItems(spokenText(sc.vo), times[i].t0, times[i].t0 + (sc.voiceDur || times[i].dur - 0.15), 3);
+    const items = []; video.scenes.forEach((sc, i) => { if (!sc.vo) return; const segs = speakerSegments(sc.vo, times[i].t0, sc.voiceDur || times[i].dur - 0.15);
       // In two-friends scripts, friend B's words light up in B's colour so viewers can tell who is talking.
-      if (/^\s*B\s*:/i.test(sc.vo)) for (const it of mine) it.hi = '#5ec8ff'; items.push(...mine); });
+      for (const g of segs.length ? segs : [{ text: sc.vo, s: times[i].t0, d: sc.voiceDur || times[i].dur - 0.15 }]) { const mine = makeCaptionItems(spokenText(g.text), g.s, g.s + g.d, 3); if (g.who === 'B') for (const it of mine) it.hi = '#5ec8ff'; items.push(...mine); } });
     const c = newClip('captions', p, { start: 0, dur: total, name: 'Captions' }); c.cap.items = items; c.cap.font = 'Montserrat'; c.cap.hi = br.accent || '#ffd400'; c.cap.y = fmt === 'short' ? 0.7 : 0.86; c.cap.size = Math.round(m * (fmt === 'short' ? 0.07 : 0.05));
     T('Captions').clips.push(c);
   }
@@ -106,4 +107,15 @@ export async function buildProject(video, channel, { captions = video.format !==
   T('Graphics').clips.push(newClip('adjust', p, { start: 0, dur: total, name: 'Look (vignette)', fx: { vignette: paper ? 0.15 : 0.4, grade: 'none' } }));
   for (const tr of p.tracks) tr.clips.sort((a, b) => a.start - b.start);
   return p;
+}
+
+// Splits a scene's lines into runs by speaker (A: or B:), timed by their share of the words.
+// A line without a label belongs to the speaker before it.
+export function speakerSegments(vo, t0, dur) {
+  const lines = []; let cur;
+  for (const l of String(vo || '').split('\n')) { if (!l.trim()) continue; const m = /^\s*([AB])\s*:/i.exec(l); if (m) cur = m[1].toUpperCase(); const w = Math.max(1, words(spokenText(l))); const last = lines[lines.length - 1];
+    if (last && last.who === cur) { last.w += w; last.text += '\n' + l; } else lines.push({ who: cur, w, text: l }); }
+  if (!lines.some((x) => x.who)) return [];
+  const total = lines.reduce((n, x) => n + x.w, 0); let acc = 0;
+  return lines.map((x) => { const s = t0 + dur * acc / total; acc += x.w; return { who: x.who, text: x.text, s: +s.toFixed(3), d: +(dur * x.w / total).toFixed(3) }; });
 }
