@@ -212,7 +212,7 @@ export function setupChecks() {
   const active = S.accounts.filter((a) => a.status !== 'paused');
   return [
     { k: 'brands', label: 'Name your channels', done: !!named, step: 1 },
-    { k: 'apps', label: 'Pick where each channel posts', done: active.length > 0, step: 2 },
+    { k: 'apps', label: 'Pick where each brand posts', done: active.length > 0, step: 2 },
     { k: 'google', label: 'Add your Google project', done: !!S.settings.oauthClientId, step: 3 },
     { k: 'yt', label: 'Link your YouTube channels', done: S.channels.some((c) => c.ytChannelId), step: 3 },
     { k: 'ig', label: 'Connect Instagram', done: active.some((a) => a.platform === 'instagram' && a.igId), step: 4, optional: !active.some((a) => a.platform === 'instagram') },

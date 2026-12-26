@@ -27,7 +27,7 @@ export function nextSlot(ch, format, after = new Date(Date.now() + 20 * 60000)) 
 let tab = 'board', weekOff = 0;
 export async function render(main, arg) {
   if (['board', 'cal', 'up', 'posts', 'log'].includes(arg)) tab = arg;
-  main.innerHTML = `<div class="view-head"><div><h1>Queue</h1><p class="dim">Plan, schedule and upload for every channel. Nothing goes to YouTube until you press Upload.</p></div><span class="sp"></span>
+  main.innerHTML = `<div class="view-head"><div><h1>Queue</h1><p class="dim">Plan, schedule and upload for every brand. Nothing goes to YouTube until you press Upload.</p></div><span class="sp"></span>
     <button id="auto" class="pri" title="Make today's videos from your best ideas">Autopilot: today</button><button id="week">Plan the week</button><button id="nv">New video</button></div>
     <div class="tabs" id="qt">${[['board', 'Board'], ['cal', 'Calendar'], ['up', 'Ready to upload'], ['posts', 'Other accounts'], ['log', 'Upload log']].map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="qb"></div>`;
   $$('#qt button').forEach((b) => (b.onclick = () => { tab = b.dataset.t; render(main); }));
@@ -61,7 +61,7 @@ function calendar(el, main) {
     for (const { v, p, acc } of allPosts().filter((x) => (x.p.at || '').startsWith(ds))) { const P = PLATFORMS[acc?.platform] || PLATFORMS.other; items.push({ s: parseLocalDT(p.at), html: `<div class="slot" data-v="${v.id}" style="border-left-color:${P.color}"><b>${p.at.slice(11)}</b> ${esc(P.label)}: ${esc(v.title || '(untitled)')}<div class="dim">${esc(acc?.name || '')} · ${esc(p.status)}</div></div>` }); }
     items.sort((a, b) => a.s - b.s);
     return `<div class="day ${ds === today ? 'today' : ''}"><b>${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</b>${items.map((i) => i.html).join('')}</div>`;
-  }).join('')}</div><p class="dim">Tap a free slot to put a video there. Slots come from each channel's settings.</p>`;
+  }).join('')}</div><p class="dim">Tap a free slot to put a video there. Posting times come from each brand's settings in Brands.</p>`;
   $('#pw').onclick = () => { weekOff--; render(main); }; $('#nw').onclick = () => { weekOff++; render(main); }; $('#tw').onclick = () => { weekOff = 0; render(main); };
   el.onclick = async (e) => {
     const v = e.target.closest('[data-v]'); if (v) return go('writer', v.dataset.v);
@@ -169,8 +169,8 @@ async function autopilot(main) {
     const have = S.videos.filter((v) => v.channelId === ch.id && v.format === fmt && (v.publishAt || '').startsWith(today)).length;
     for (let i = have; i < want; i++) plan.push({ ch, fmt });
   }
-  if (!plan.length) return toast('Today is already planned for every channel');
-  const body = `<p>For each channel, Autopilot takes the top idea from the idea bank, ${aiReady() ? 'drafts the script with your AI key' : 'starts the script from your template (you fill in the words)'}, ${aiReady() ? 'makes the voices, builds the video and exports it' : 'and puts it in a free slot'}. Uploading still waits for your press.</p>
+  if (!plan.length) return toast('Today is already planned for every brand');
+  const body = `<p>For each brand, Autopilot takes the top idea from the idea bank, ${aiReady() ? 'drafts the script with your AI key' : 'starts the script from your template (you fill in the words)'}, ${aiReady() ? 'makes the voices, builds the video and exports it' : 'and puts it in a free slot'}. Uploading still waits for your press.</p>
     <table><tbody>${plan.map(({ ch, fmt }) => `<tr><td>${esc(ch.name)}</td><td>${fmt}</td><td>${ideasLeft(ch, fmt).length ? esc(ideasLeft(ch, fmt)[0].idea) : '<span class="dim">no idea in the bank: a blank video</span>'}</td></tr>`).join('')}</tbody></table>
     <p class="dim">Keep this app open while it works. Your own review of every script is still the step that makes a video original.</p>`;
   if (!(await confirmBox(`Make ${plan.length} video${plan.length > 1 ? 's' : ''} for today?`, body, 'Start'))) return;
