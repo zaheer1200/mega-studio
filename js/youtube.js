@@ -200,3 +200,14 @@ export async function linkSignedIn(brand, token, me) {
   brand.stats = { ...(brand.stats || {}), subs: +me.statistics?.subscriberCount || 0, updated: new Date().toISOString() };
   return { ok: true, msg: `${brand.name} is linked to YouTube: ${me.snippet.title}` };
 }
+
+// Your own channel's newest comments, and a reply to one of them (posted only when you press Post reply).
+export async function myComments(token, channelId, max = 40) {
+  const j = await api('commentThreads', { part: 'snippet', allThreadsRelatedToChannelId: channelId, maxResults: max, order: 'time', textFormat: 'plainText' }, token);
+  return (j.items || []).map((t) => { const c = t.snippet.topLevelComment.snippet; return { id: t.snippet.topLevelComment.id, video: t.snippet.videoId, author: c.authorDisplayName, text: c.textDisplay, likes: c.likeCount || 0, at: c.publishedAt, replies: t.snippet.totalReplyCount || 0, mine: c.authorChannelId?.value === channelId }; });
+}
+export async function replyComment(token, parentId, text) {
+  const r = await fetch(API + 'comments?part=snippet', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ snippet: { parentId, textOriginal: text } }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error?.message || `Reply failed (${r.status})`);
+  return j;
+}

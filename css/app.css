@@ -336,3 +336,4 @@ body.offline::after{content:'Offline: your work is saved, and posting waits unti
 .hbar>i::after{content:"";position:absolute;inset:0;width:var(--w);background:var(--acc);border-radius:4px}
 .hbar>b{text-align:right;font-weight:600}
 @media(max-width:700px){.g2.stack{grid-template-columns:1fr}}
+.cmt .ctext{white-space:pre-wrap;margin-top:4px;font-size:14px;overflow-wrap:anywhere}.cmt{align-items:flex-start}

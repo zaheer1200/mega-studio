@@ -93,6 +93,7 @@ Brands without a YouTube channel (like an Instagram page) are supported: untick 
 - **News in Trends**: the last 24 hours of English news on your topic, from the free GDELT index. If it is slow, a Google News link opens the same topic.
 - **Use top idea**: on Home, every free posting time today has a button that turns the brand's best unused idea (priority first, then demand score) into a video planned for that time.
 - **Analytics notes**: Pull from YouTube now also shows where viewers are, how they find the videos (Shorts feed, search, suggested and more) and up to three plain notes for the next video.
+- **Comments**: Analytics > Comments lists the newest viewer comments on a YouTube brand's videos. Reply in the app, with an AI draft if a tool is connected; a reply posts only when you press Post reply.
 - **Look**: pick the accent colour in Settings.
 - **Find anything**: Ctrl+K or / on a computer, Find in the phone's More sheet.
 - **Editable posts after scheduling**: Queue > Other accounts. Edit the caption, time or file, approve, hold or cancel any post until it goes out.
