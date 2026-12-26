@@ -345,7 +345,12 @@ export async function thumbProject(v, template = 'map') {
   const ch = channelOf(v); const br = ch?.brand || {};
   const p = newProject({ format: 'thumb', kind: 'thumb', name: (v.title || 'Thumbnail') + ' (thumbnail)', channelId: v.channelId, videoId: v.id });
   const T = (n) => p.tracks.find((t) => t.name === n); const W = p.w, H = p.h;
-  const words3 = (v.thumbBrief || v.scenes[0]?.screen || v.title || 'TITLE').split(/\s+/).slice(0, 3).join(' ').toUpperCase();
+  const biz = /business|compan|dollar|startup|founder/i.test(`${ch?.name} ${ch?.niche}`);
+  // Business thumbnails: the company plus the story's money figure (from the on-screen words), else the title's key words.
+  const STOPW = /^(why|how|what|the|a|an|of|to|in|on|for|and|is|was|its|it|does|did|so|still|sells|sell|makes|make|from|with|really|this|that)$/i;
+  const fig = biz && v.scenes.map((x) => x.screen || '').join(' ').match(/\$\s?[\d.,]+\s?(?:[KMB]|billion|million)?/i)?.[0].replace(/\s+/g, '');
+  const subj = (v.keyword || v.title || '').split(/\s+/).find((w) => w.length > 2 && !STOPW.test(w)) || '';
+  const words3 = (v.thumbBrief || (biz ? (fig ? `${subj} ${fig}` : (v.title || '').split(/\s+/).filter((w) => !STOPW.test(w)).slice(0, 3).join(' ')) : '') || v.scenes[0]?.screen || v.title || 'TITLE').split(/\s+/).slice(0, 3).join(' ').toUpperCase();
   T('Background').clips.push(newClip('solid', p, { start: 0, dur: 1, fill: { a: br.bg2 || '#1c2430', b: br.bg || '#0e1116', grad: 'radial' } }));
   const country = v.scenes.find((s) => s.country && findCountry(s.country))?.country;
   if (country && template === 'map') {
@@ -355,6 +360,10 @@ export async function thumbProject(v, template = 'map') {
   // Business stories without a map get a rising arrow on the right in the brand's accent colour.
   if (!country && /business|compan|dollar|startup|founder/i.test(`${ch?.name} ${ch?.niche}`)) T('Graphics').clips.push(newClip('shape', p, { start: 0, dur: 1, shape: { kind: 'arrow', fill: br.accent || '#2ecc71', stroke: br.accent || '#2ecc71', strokeW: 30 }, props: { x: W * 0.76, y: H * 0.45, w: 420, h: 110, rot: -35 }, anim: { in: { type: 'none', dur: 0 }, out: { type: 'none', dur: 0 } } }));
   T('Text').clips.push(newClip('text', p, { start: 0, dur: 1, text: { value: words3.replace(/^(\S+)/, '*$1*'), font: 'Anton', size: 150, color: '#ffffff', accent: br.accent || '#ffcc00', strokeW: 14, stroke: '#000000', shadow: 1, align: 'left', maxW: 0.5, lineH: 1 }, props: { x: W * 0.06, y: H * 0.5 }, anim: { in: { type: 'none', dur: 0 }, out: { type: 'none', dur: 0 } } }));
+  if (biz && br.charA) { // the brand's friend on the right, like the business thumbnail template
+    if (br.charDrawn) await (await import('../friends.js')).ensureDrawnFriends(br, ch.color);
+    const { blobGet } = await import('../db.js'); if (await blobGet(br.charA).catch(() => null)) { T('Media').clips.push(newClip('image', p, { start: 0, dur: 1, name: 'Friend A', blobId: br.charA, fit: 'contain', props: { x: W * 0.84, y: H * 0.7, scale: 0.85 }, anim: { in: { type: 'none', dur: 0 }, out: { type: 'none', dur: 0 } } }));
+      const ar = T('Graphics').clips.find((c) => c.shape?.kind === 'arrow'); if (ar) Object.assign(ar.props, { x: W * 0.6, y: H * 0.3 }); } }
   T('Graphics').clips.push(newClip('adjust', p, { start: 0, dur: 1, fx: { vignette: 0.45, sat: 1.15, contrast: 1.08 } }));
   await save('projects', p); v.thumbProjectId = p.id; await save('videos', v);
   return p;
