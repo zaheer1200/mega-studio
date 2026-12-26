@@ -61,6 +61,14 @@ export const NICHES = [
 export const NICHE_SOURCES = 'Sources read 26 Dec 2026: AIR Media-Tech via ReachMath, TubeMind, autotube, CookStudio 2026 and 2027 reports, Returbe, FameX, Veedio, YouTube Help (YPP and monetization policy).';
 
 export const TIPS = {
+  'Business stories (two friends)': [
+    'One company per video, and one question that friend B asks at the start and friend A answers at the end.',
+    'B asks what the viewer wonders; A explains. Switch speaker every one to three lines.',
+    'Every number gets a source: the company\'s own annual report or investor page for money, a news report for events. Mark anything unchecked with [check].',
+    'Say "reported" or "according to" for claims you cannot prove, and never present a rumour as fact.',
+    'Shorts: one surprising fact, 35 to 45 seconds, with the last line looping back to the first.',
+    'Long videos: before, the problem, the bet, a surprise near minute 3, the growth, a second surprise near minute 6, today, the lesson.',
+  ],
   'Hooks and retention': [
     'The first frame is already the subject and already moving. No logo, no greeting.',
     'Say a claim or question before second 5; answer it only at the end.',
