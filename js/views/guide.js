@@ -21,7 +21,7 @@ export async function render(main) {
       <li><b>Every few days:</b> Analytics &gt; Pull from YouTube, read the notes, and answer comments.</li>
     </ol></div>
     <h2>A two-friends video (Dollar by Dollar)</h2><div class="card"><ol>
-      <li><b>Brands</b> > Edit > Two-friends pictures: add a picture of each friend, or tick Use two simple drawn friends.</li>
+      <li><b>Brands</b> > Edit > Two friends: names and pictures. Give each friend a name, then add a picture of each, or tick Use two simple drawn friends.</li>
       <li><b>Ideas</b> or <b>Home</b>: Use top idea, or Queue > Plan the week. Long videos get the 8-minute story template; Shorts get the 40-second one.</li>
       <li><b>Writer</b>: write each line starting with A: or B: (or let your AI tool draft it). Press One scene per speaker line so each line gets its own scene.</li>
       <li>Mark any fact you have not checked with [check]; the Writer's checks show it in red until you check two sources and remove the mark.</li>

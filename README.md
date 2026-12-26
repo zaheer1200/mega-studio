@@ -99,14 +99,14 @@ Brands without a YouTube channel (like an Instagram page) are supported: untick 
 - **Two voices**: in a script, start lines with A: or B: and each friend gets a voice (B uses a second voice). The labels never show in captions.
 - **Make a Short from this**: in the Writer, a long video with a script makes a Short draft from its hook, its biggest surprise and a line pointing to the full video.
 - **Reminders**: while the app is open, a planned post's time brings a reminder; allow device notices in Settings > Reminders to see it from another tab or app.
-- **Two-friends pictures**: Brands > Edit > Two-friends pictures takes a picture of friend A and friend B. In the Writer, One scene per speaker line splits A:/B: exchanges, and Build video shows each friend while they talk.
+- **Two-friends pictures**: Brands > Edit > Two friends: names and pictures takes a picture of friend A and friend B. In the Writer, One scene per speaker line splits A:/B: exchanges, and Build video shows each friend while they talk.
 - **Storage**: Home warns when this device is nearly full; Queue > Upload log removes exported files of videos already uploaded.
 - **Undo plan**: right after Plan the week, Queue offers Undo plan. It removes the planned videos you have not written yet and returns their ideas; videos you started stay.
 - **Beauty and skincare brands**: Add brand > Beauty and skincare (UGC) starts with 12 short-video ideas. The Writer flags medical or absolute claims ("cures", "clinically proven") and reminds you to disclose paid or gifted products.
 - **Second voice**: B lines use a voice with the same accent and gender as the brand voice (Adam with Michael, Heart with Bella, Emma with Isabella).
 - **Find shortcuts**: Find also runs Plan the week, Answer comments, Free up space, Turn on sync and Connect an AI tool.
 - **Add to my calendar**: Queue > Calendar saves the next 30 days of planned videos and posts as a calendar file, with a reminder 30 minutes before each. Open it on your phone or import it into Google Calendar.
-- **Drawn friends**: no pictures yet? Brands > Edit > Two-friends pictures > Use two simple drawn friends. The app draws two original cartoon friends in your brand colour, free to use. Their mouths move while they talk.
+- **Drawn friends**: no pictures yet? Brands > Edit > Two friends: names and pictures > Use two simple drawn friends. The app draws two original cartoon friends in your brand colour, free to use. Their mouths move while they talk.
 - **[check] marks**: put [check] after any fact you still need to verify. The voice and captions skip it, the Writer shows it in red, Upload warns you, and Upload all skips that video.
 - **Two-friends captions**: friend B's words light up in blue, friend A's in your caption colour.
 - **Look**: pick the accent colour in Settings.
