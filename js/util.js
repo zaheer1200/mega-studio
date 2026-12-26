@@ -90,4 +90,5 @@ export function rgba(h, a) { const [r, g, b] = hexToRgb(h); return `rgba(${r},${
 
 // Two-speaker scripts: a line that starts with "A:" or "B:" names its speaker. Captions and word counts use the words only.
 export const SPEAKER = /^\s*([AB])\s*:\s*/i;
-export const spokenText = (t) => String(t || '').split('\n').map((l) => l.replace(SPEAKER, '')).join(' ').replace(/\s+/g, ' ').trim();
+// What the voice says and the captions show: no A:/B: labels and no [check] notes.
+export const spokenText = (t) => String(t || '').split('\n').map((l) => l.replace(SPEAKER, '')).join(' ').replace(/\[check\]/gi, '').replace(/\s+([.,!?;:])/g, '$1').replace(/\s+/g, ' ').trim();

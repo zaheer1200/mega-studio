@@ -131,7 +131,9 @@ export async function uploadOne(v, batch = false) {
   if (ch?.yt === false) { toast(`${ch.name} has no YouTube channel. Post it from the Other accounts tab.`, 6000); return false; }
   if (!v.title) { toast('Give the video a title first (Writer)'); return false; }
   if (v.publishAt && parseLocalDT(v.publishAt) < new Date(Date.now() + 15 * 60000)) { toast('The publish time is in the past or too close. Pick a later slot.'); return false; }
-  if (!batch && !(await modal({ title: 'Upload this video?', wide: true, body: packageHtml(v) + '<p class="dim">This sends the file to YouTube from this device. You can change everything later in YouTube Studio.</p>', actions: [{ label: 'Cancel', value: false }, { label: 'Upload now', primary: true, value: true }] }))) return false;
+  const unchecked = v.scenes.filter((x) => /\[check\]/i.test(x.vo || '')).length;
+  if (unchecked && batch) { toast(`"${v.title}" skipped: ${unchecked} fact${unchecked > 1 ? 's are' : ' is'} still marked [check]`, 6000); return false; }
+  if (!batch && !(await modal({ title: 'Upload this video?', wide: true, body: (unchecked ? `<p class="warn-t"><b>${unchecked} scene${unchecked > 1 ? 's have' : ' has'} a fact still marked [check].</b> Check it in two sources and remove the mark in the Writer before you upload.</p>` : '') + packageHtml(v) + '<p class="dim">This sends the file to YouTube from this device. You can change everything later in YouTube Studio.</p>', actions: [{ label: 'Cancel', value: false }, { label: 'Upload now', primary: true, value: true }] }))) return false;
   let token = tokenFor(ch.id);
   if (!token) { try { toast(`Sign in to the Google account of "${ch.name}"`); token = await signIn(ch.id); } catch (e) { toast('Sign-in: ' + e.message, 6000); return false; } }
   const blob = await blobGet(v.exportBlobId); if (!blob) { toast('The exported file is missing; export again'); return false; }

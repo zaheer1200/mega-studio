@@ -185,7 +185,7 @@ export const secondVoice = (voice) => ({ am_adam: 'am_michael', af_heart: 'af_be
 export async function speakToWav(text, voice = 'am_michael', speed = 1, onProgress, voice2 = secondVoice(voice)) {
   const t = await loadVoice(onProgress);
   // Each speaker line keeps its own voice; inside a line, generate sentence by sentence (long text in one go loses quality).
-  const lines = String(text).replace(/\*/g, '').split('\n').map((l) => { const m = SPEAKER.exec(l); return { who: m ? m[1].toUpperCase() : '', text: l.replace(SPEAKER, '') }; }).filter((l) => l.text.trim());
+  const lines = String(text).replace(/\*/g, '').replace(/\s*\[check\]/gi, '').split('\n').map((l) => { const m = SPEAKER.exec(l); return { who: m ? m[1].toUpperCase() : '', text: l.replace(SPEAKER, '') }; }).filter((l) => l.text.trim());
   const bufs = []; let sr = 24000;
   for (const { who, text: line } of lines) {
     const parts = line.match(/[^.!?]+[.!?]*\s*/g) || [line];
