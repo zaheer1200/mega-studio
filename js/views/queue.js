@@ -4,7 +4,7 @@
 // template to fill), voices, build, export. Scheduled videos are published by YouTube itself.
 import { $, $$, esc, toast, modal, fmtBytes, fmtTime, localDate, localDT, parseLocalDT, uid, confirmBox } from '../util.js';
 import { S, save, byId, channelOf, newVideo, STAGES, STAGE_LABEL } from '../store.js';
-import { blobGet, blobSet } from '../db.js';
+import { blobGet, blobSet, blobDel } from '../db.js';
 import { signIn, tokenFor, uploadVideo, setThumbnail, addToPlaylist, uploadCaptions } from '../youtube.js';
 import { exportVideo, srt, captionItemsOf } from '../export.js';
 import { buildProject } from '../autobuild.js';
@@ -154,7 +154,11 @@ function posts(el, main) {
 }
 function log(el) {
   const rows = [...S.uploads].sort((a, b) => b.at - a.at);
-  el.innerHTML = rows.length ? `<div class="scroll"><table><thead><tr><th>When</th><th>Channel</th><th>Title</th><th>Status</th><th>Link</th></tr></thead><tbody>${rows.map((u) => `<tr><td>${new Date(u.at).toLocaleString()}</td><td>${esc(u.channel)}</td><td>${esc(u.title)}<div class="dim" style="font-size:12px">${esc(u.notes || '')}</div></td><td>${esc(u.status)}${u.publishAt ? '<br>' + esc(u.publishAt) : ''}</td><td><a href="https://youtu.be/${encodeURIComponent(u.ytId)}" target="_blank" rel="noopener">Open</a></td></tr>`).join('')}</tbody></table></div><p class="dim">If your Google Cloud project has not been audited yet, YouTube keeps API uploads private: switch them to public in YouTube Studio.</p>` : '<div class="empty">No uploads yet.</div>';
+  // Exported files of videos that are already published can be removed to free space; the script and project stay.
+  const done = S.videos.filter((v) => ['published', 'scheduled'].includes(v.stage) && v.exportBlobId); const mb = Math.round(done.reduce((t, v) => t + (v.exportMeta?.size || 0), 0) / 1e6);
+  const free = done.length ? `<div class="card row" style="margin-bottom:10px"><div class="sp"><b>Free up space</b><div class="dim small">${done.length} uploaded video${done.length > 1 ? 's still keep their' : ' still keeps its'} exported file on this device (about ${mb} MB). The script, project and thumbnail stay.</div></div><button id="freeup">Remove ${done.length > 1 ? 'these files' : 'this file'}</button></div>` : '';
+  setTimeout(() => { const b = $('#freeup'); if (b) b.onclick = async () => { if (!(await confirmBox('Remove exported files?', `${done.length} exported file${done.length > 1 ? 's' : ''} of published videos will be deleted from this device. You can export again from the Studio.`, 'Remove', true))) return; for (const v of done) { await blobDel(v.exportBlobId); v.exportBlobId = ''; await save('videos', v); } toast('Space freed'); log(el); }; });
+  el.innerHTML = free + (rows.length ? `<div class="scroll"><table><thead><tr><th>When</th><th>Channel</th><th>Title</th><th>Status</th><th>Link</th></tr></thead><tbody>${rows.map((u) => `<tr><td>${new Date(u.at).toLocaleString()}</td><td>${esc(u.channel)}</td><td>${esc(u.title)}<div class="dim" style="font-size:12px">${esc(u.notes || '')}</div></td><td>${esc(u.status)}${u.publishAt ? '<br>' + esc(u.publishAt) : ''}</td><td><a href="https://youtu.be/${encodeURIComponent(u.ytId)}" target="_blank" rel="noopener">Open</a></td></tr>`).join('')}</tbody></table></div><p class="dim">If your Google Cloud project has not been audited yet, YouTube keeps API uploads private: switch them to public in YouTube Studio.</p>` : '<div class="empty">No uploads yet.</div>');
 }
 
 // ---------- autopilot ----------
