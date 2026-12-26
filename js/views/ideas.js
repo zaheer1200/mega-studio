@@ -3,6 +3,7 @@ import { $, esc, uid, toast, modal } from '../util.js';
 import { S, save, remove, byId, newVideo, similar } from '../store.js';
 export { similar };
 import { aiReady, ideasFor } from '../ai.js';
+import { scenesFor } from '../knowledge.js';
 import { go } from '../app.js';
 
 let filter = '', fmtF = '', openOnly = false;
@@ -42,7 +43,7 @@ export async function render(main) {
     if (d.del) { const { confirmBox } = await import('../util.js'); if (await confirmBox('Delete this idea?')) { await remove('ideas', d.del); render(main); } }
     if (d.edit) edit(byId('ideas', d.edit), main);
     if (d.score) { const i = byId('ideas', d.score); e.target.textContent = 'Checking…'; try { const { keywordReport } = await import('../seo.js'); const r = await keywordReport(i.keyword); i.demand = { score: r.score, volume: r.volume, competition: r.competition, at: Date.now() }; if (!i.priority) i.priority = r.score >= 70 ? 5 : r.score >= 55 ? 4 : r.score >= 40 ? 3 : 2; await save('ideas', i); toast(`Score ${r.score}: demand ${r.volume}, competition ${r.competition}`); } catch (er) { toast(er.message, 8000); } render(main); }
-    if (d.make) { const i = byId('ideas', d.make); if (i.used && byId('videos', i.used)) return go('writer', i.used); const v = newVideo({ channelId: i.channelId, title: i.idea, keyword: i.keyword, angle: i.angle, format: i.format || 'short', stage: 'script' }); await save('videos', v); i.used = v.id; await save('ideas', i); go('writer', v.id); }
+    if (d.make) { const i = byId('ideas', d.make); if (i.used && byId('videos', i.used)) return go('writer', i.used); const v = newVideo({ channelId: i.channelId, title: i.idea, keyword: i.keyword, angle: i.angle, format: i.format || 'short', stage: 'script' }); v.scenes = scenesFor(byId('channels', i.channelId), v.format, uid); await save('videos', v); i.used = v.id; await save('ideas', i); go('writer', v.id); }
   };
 }
 async function edit(i, main) {
