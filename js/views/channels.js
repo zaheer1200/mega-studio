@@ -19,6 +19,13 @@ export async function render(main) {
     if (d.yt) { try { const tok = await signIn(c.id); const me = await myChannel(tok); if (me) { const r = await linkSignedIn(c, tok, me); if (r.ok) await save('channels', c); toast(r.msg, r.ok ? 5000 : 12000); render(main); } } catch (er) { toast(er.message, 6000); } }
   };
 }
+// For brands with a US audience: when the US afternoon falls in this device's time, since posting times are this device's time.
+function usHint(c) {
+  if (!/\bUS\b|USA|United States/i.test(c.audience || '')) return '';
+  try { const here = (zone, h) => { for (let k = 0; k < 24; k++) { const d = new Date(); d.setHours(k, 0, 0, 0); if (+d.toLocaleString('en-US', { timeZone: zone, hour: 'numeric', hourCycle: 'h23' }) === h) return d.toTimeString().slice(0, 5); } return ''; };
+    const ny = here('America/New_York', 14), la = here('America/Los_Angeles', 14); if (!ny) return '';
+    return `<p class="dim small" style="grid-column:1/-1;margin:-4px 0 6px">Times are this device's time. 2 PM in New York is ${ny} here${la ? `, and 2 PM in Los Angeles is ${la}` : ''}; YouTube posts at the time you set even while you sleep.</p>`; } catch { return ''; }
+}
 export async function edit(c, main, after) {
   const v = (k) => esc(c[k] ?? ''); const b = c.brand || {};
   const res = await modal({ title: c.isNew ? 'New brand' : 'Brand', wide: true, body: `
@@ -26,7 +33,7 @@ export async function edit(c, main, after) {
     <label class="fld">Niche<input id="niche" value="${v('niche')}"></label><label class="fld">Language<input id="lang" value="${v('lang')}"></label>
     <label class="fld">Main audience countries<input id="audience" value="${v('audience')}"></label><label class="fld">Status<select id="status"><option value="active">Active</option><option value="paused" ${c.status === 'paused' ? 'selected' : ''}>Paused</option></select></label>
     <label class="fld">Long videos a day<input id="dailyLong" type="number" min="0" value="${v('dailyLong')}"></label><label class="fld">Shorts a day<input id="dailyShort" type="number" min="0" value="${v('dailyShort')}"></label>
-    <label class="fld">Long-video slots (HH:MM, comma separated)<input id="slotsL" value="${esc((c.slots.long || []).join(', '))}"></label><label class="fld">Shorts slots<input id="slotsS" value="${esc((c.slots.short || []).join(', '))}"></label>
+    <label class="fld">Long-video slots (HH:MM, comma separated)<input id="slotsL" value="${esc((c.slots.long || []).join(', '))}"></label><label class="fld">Shorts slots<input id="slotsS" value="${esc((c.slots.short || []).join(', '))}"></label>${usHint(c)}
     <label class="fld">Voice<select id="voice">${Object.entries(KOKORO_VOICES).map(([k, l]) => `<option value="${k}" ${k === c.voice ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label class="fld">Playlist for uploads<select id="playlist"><option value="">None</option>${c.playlistId ? `<option value="${v('playlistId')}" selected>${v('playlistTitle') || v('playlistId')}</option>` : ''}</select></label>
     <label class="fld">YouTube<select id="ytk"><option value="1">This brand has a YouTube channel</option><option value="0" ${c.yt === false ? 'selected' : ''}>No YouTube channel (other apps only)</option></select></label><label class="fld">Business contact line (for the description)<input id="contact" value="${v('contact')}"></label><label class="fld">Label colour<input id="color" type="color" value="${v('color')}"></label></div>
     <label class="fld">Brand instructions (the app follows these when it writes and builds)<textarea id="instructions" rows="4">${v('instructions')}</textarea></label>
