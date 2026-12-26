@@ -63,6 +63,8 @@ export function lint(v) {
   const gaps = v.scenes.filter((s) => !s.screen && !s.country && s.visual !== 'chapter').length; if (gaps) out.push(['warn', `${gaps} scene${gaps > 1 ? 's have' : ' has'} no visual cue`]);
   if (v.scenes[0] && !/[?!]/.test(v.scenes[0].vo) && words(v.scenes[0].vo) > 30) out.push(['warn', 'Hook: open with a short claim or question']);
   if (v.scenes.some((s) => /\[check\]/i.test(s.vo))) out.push(['bad', 'Some facts are marked [check]: verify them in two sources']);
+  const ch = channelOf(v); const said = v.scenes.filter((s) => s.vo.trim()).length;
+  if (said >= 3 && templateFor(ch, 'long') === 'story' && !v.scenes.some((s) => /^\s*B\s*:/im.test(s.vo))) out.push(['tip', 'Two friends: start lines with A: or B: so each friend gets their own voice']);
   return out;
 }
 export function score(v) {
