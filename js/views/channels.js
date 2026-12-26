@@ -1,6 +1,6 @@
 // Channels: as many as you like, each with its own niche, rules, brand, voice, posting slots,
 // daily targets, YouTube sign-in and playlist.
-import { $, esc, toast, modal, confirmBox, uid } from '../util.js';
+import { $, esc, toast, modal, confirmBox, uid, nyHour } from '../util.js';
 import { S, save, remove, newChannel } from '../store.js';
 import { KOKORO_VOICES } from '../audio.js';
 import { FONTS } from '../engine.js';
@@ -20,8 +20,6 @@ export async function render(main) {
   };
 }
 // For brands with a US audience: when the US afternoon falls in this device's time, since posting times are this device's time.
-// This device's HH:MM for an hour in New York today.
-function nyHour(h, zone = 'America/New_York') { try { for (let k = 0; k < 24; k++) { const d = new Date(); d.setHours(k, 0, 0, 0); if (+d.toLocaleString('en-US', { timeZone: zone, hour: 'numeric', hourCycle: 'h23' }) === h) return d.toTimeString().slice(0, 5); } } catch { /* no time zone data */ } return ''; }
 function usHint(c) {
   if (!/\bUS\b|USA|United States/i.test(c.audience || '')) return '';
   try { const here = (zone, h) => nyHour(h, zone);

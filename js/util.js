@@ -92,3 +92,6 @@ export function rgba(h, a) { const [r, g, b] = hexToRgb(h); return `rgba(${r},${
 export const SPEAKER = /^\s*([AB])\s*:\s*/i;
 // What the voice says and the captions show: no A:/B: labels and no [check] notes.
 export const spokenText = (t) => String(t || '').split('\n').map((l) => l.replace(SPEAKER, '')).join(' ').replace(/\[check\]/gi, '').replace(/\s+([.,!?;:])/g, '$1').replace(/\s+/g, ' ').trim();
+
+// This device's HH:MM for an hour in New York today.
+export function nyHour(h, zone = 'America/New_York') { try { for (let k = 0; k < 24; k++) { const d = new Date(); d.setHours(k, 0, 0, 0); if (+d.toLocaleString('en-US', { timeZone: zone, hour: 'numeric', hourCycle: 'h23' }) === h) return d.toTimeString().slice(0, 5); } } catch { /* no time zone data */ } return ''; }
