@@ -94,7 +94,7 @@ function draw(main, v) {
     <button id="back">All videos</button><button class="danger" id="delv">Delete</button></div>
   <details class="vdetails" ${innerWidth > 700 ? 'open' : ''}><summary>${esc(channelOf(v)?.name || 'Brand')} · ${v.format === 'long' ? 'Long video' : 'Short'} · ${STAGE_LABEL[v.stage] || ''}<span class="dim"> · edit details</span></summary>
   <div class="g3" style="margin:10px 0">
-    <label class="fld">Channel<select id="ch">${S.channels.map((c) => `<option value="${c.id}" ${c.id === v.channelId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+    <label class="fld">Brand<select id="ch">${S.channels.map((c) => `<option value="${c.id}" ${c.id === v.channelId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
     <label class="fld">Format<select id="fmt"><option value="short" ${v.format !== 'long' ? 'selected' : ''}>Short (9:16)</option><option value="long" ${v.format === 'long' ? 'selected' : ''}>Long (16:9)</option></select></label>
     <label class="fld">Stage<select id="stage">${STAGES.map((s) => `<option value="${s}" ${s === v.stage ? 'selected' : ''}>${STAGE_LABEL[s]}</option>`).join('')}</select></label>
     <label class="fld">Target keyword<input id="kw" value="${esc(v.keyword)}"></label>

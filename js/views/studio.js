@@ -358,7 +358,7 @@ function inspector() {
   if (!st) return; const box = $('#insp'); const c = selClip(); const p = proj();
   if (!c) {
     box.innerHTML = `<h3 style="margin-top:0">Project</h3>
-      ${inp('Name', 'p.name', p.name)}${sel('Channel', 'p.channelId', [['', 'None'], ...S.channels.map((ch) => [ch.id, ch.name])], p.channelId)}
+      ${inp('Name', 'p.name', p.name)}${sel('Brand', 'p.channelId', [['', 'None'], ...S.channels.map((ch) => [ch.id, ch.name])], p.channelId)}
       ${inp('Backdrop', 'p.bg', p.bg, 'color')}${sel('Frame rate', 'p.fps', [24, 25, 30, 50, 60], p.fps)}
       <p class="dim" style="font-size:13px">Tap a clip on the timeline or in the picture to edit it. Drag clips to move them, drag their edges to trim. ◆ adds a keyframe at the playhead. Keys: Space play, S split, D duplicate, Delete, arrows step a frame.</p>
       <h3>Captions file</h3><button class="sm" id="srt">Save captions (.srt)</button>
