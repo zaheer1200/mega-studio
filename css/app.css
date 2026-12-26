@@ -286,3 +286,13 @@ details.menu>summary::-webkit-details-marker{display:none}
 @media(max-width:620px){.icard{flex-wrap:wrap}.icard .ibtns{max-width:none;width:100%}.icard .ibtns button{flex:1}}
 .aiout{margin-top:10px;background:var(--bg3,rgba(255,255,255,.04));border:1px solid var(--line);border-radius:12px;padding:12px}
 .aiout pre{white-space:pre-wrap;word-break:break-word;font:inherit;margin:0 0 10px}
+/* Writer header */
+.wtitle{font:700 24px/1.2 Oswald,Inter,sans-serif;background:transparent;border-color:transparent;padding:2px 0;resize:none;overflow:hidden;width:100%;min-height:0;color:var(--ink)}
+.wtitle:focus{border-color:var(--line2);padding:2px 6px}
+.vdetails{margin-bottom:10px}
+.vdetails>summary{cursor:pointer;font-size:14px;color:var(--ink);padding:6px 0;list-style:none}
+.vdetails>summary::-webkit-details-marker{display:none}
+.vdetails>summary::before{content:'▸ ';color:var(--dim)}
+.vdetails[open]>summary::before{content:'▾ '}
+label.row{flex-wrap:nowrap}
+label.row>input[type=checkbox],label.row>input[type=radio]{flex:none;margin-top:3px;width:auto;min-height:0}

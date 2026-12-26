@@ -12,7 +12,7 @@ import { loadMap, countryNames, findCountry, fitCamera } from '../map.js';
 import { newProject, newClip } from '../engine.js';
 import { nextSlot } from './queue.js';
 import { go } from '../app.js';
-import { PLATFORMS, planPosts, accountById, checkPost } from '../platforms.js';
+import { PLATFORMS, planPosts, accountById, checkPost, hasYouTube } from '../platforms.js';
 import { postNow, markPosted } from '../publish.js';
 import { editPost, statusChip } from './postedit.js';
 import { seoScore, suggestTags, readability, snippets, saveSnippets } from '../seo.js';
@@ -81,16 +81,17 @@ function titleScore(t, kw) {
 function draw(main, v) {
   const ch = channelOf(v); const total = v.scenes.reduce((s, sc) => s + sceneSeconds(sc, v.format), 0); const L = lint(v); const sc = score(v);
   main.innerHTML = `
-  <div class="view-head"><div style="flex:1;min-width:240px"><input id="title" value="${esc(v.title)}" placeholder="Working title" style="font:700 22px Oswald,Inter,sans-serif;background:transparent;border-color:transparent;padding-left:0"></div>
+  <div class="view-head"><div style="flex:1;min-width:240px"><textarea id="title" rows="1" class="wtitle" placeholder="Working title">${esc(v.title)}</textarea></div>
     <button id="back">All videos</button><button class="danger" id="delv">Delete</button></div>
-  <div class="g3" style="margin-bottom:10px">
+  <details class="vdetails" ${innerWidth > 700 ? 'open' : ''}><summary>${esc(channelOf(v)?.name || 'Brand')} · ${v.format === 'long' ? 'Long video' : 'Short'} · ${STAGE_LABEL[v.stage] || ''}<span class="dim"> · edit details</span></summary>
+  <div class="g3" style="margin:10px 0">
     <label class="fld">Channel<select id="ch">${S.channels.map((c) => `<option value="${c.id}" ${c.id === v.channelId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
     <label class="fld">Format<select id="fmt"><option value="short" ${v.format !== 'long' ? 'selected' : ''}>Short (9:16)</option><option value="long" ${v.format === 'long' ? 'selected' : ''}>Long (16:9)</option></select></label>
     <label class="fld">Stage<select id="stage">${STAGES.map((s) => `<option value="${s}" ${s === v.stage ? 'selected' : ''}>${STAGE_LABEL[s]}</option>`).join('')}</select></label>
     <label class="fld">Target keyword<input id="kw" value="${esc(v.keyword)}"></label>
     <label class="fld" style="grid-column:span 2">Angle (your own point of view)<input id="angle" value="${esc(v.angle)}"></label>
-  </div>
-  <div class="tabs" id="wtabs"><button data-t="script" class="on">Script</button><button data-t="pack">Titles and description</button><button data-t="upload">Upload settings</button><button data-t="posts">Where it goes${(v.posts || []).length ? ` (${v.posts.length})` : ''}</button><button data-t="check">Checklists</button></div>
+  </div></details>
+  <div class="tabs" id="wtabs"><button data-t="script" class="on">Script</button><button data-t="pack">Titles and description</button>${hasYouTube(channelOf(v)) ? '<button data-t="upload">Upload settings</button>' : ''}<button data-t="posts">Where it goes${(v.posts || []).length ? ` (${v.posts.length})` : ''}</button><button data-t="check">Checklists</button></div>
   <section id="t-script">
     <div class="row" style="margin-bottom:8px">
       <span class="pill">${v.scenes.length} scenes · ${words(v.scenes.map((s) => s.vo).join(' '))} words · ${fmtTime(total)}</span>
@@ -157,7 +158,7 @@ let tabNow = 'script';
 function postsTab(v) {
   const posts = v.posts || [];
   const st = { planned: ['Planned', 'var(--dim)'], shared: ['Shared to app', 'var(--warn)'], posted: ['Posted', 'var(--ok)'], scheduled: ['Scheduled', 'var(--ok)'] };
-  return `<p class="dim">YouTube is this video's own upload (Upload settings and the Queue). These are the other accounts it goes to, from the brand's routes in Accounts.</p>
+  return `<p class="dim">${hasYouTube(channelOf(v)) ? 'YouTube is this video\'s own upload (Upload settings and the Queue). These are the other accounts it goes to, from the brand\'s routes.' : 'This brand has no YouTube channel. These are the accounts this video goes to, from the brand\'s routes.'}</p>
     <div class="row" style="margin-bottom:8px"><button class="pri" id="plan">${posts.length ? 'Refresh the plan' : 'Make the plan'}</button>${v.format === 'long' ? `<button id="teaser">${v.teaserProjectId ? 'Open the vertical teaser' : 'Make a vertical teaser'}</button>` : ''}</div>
     ${posts.length ? posts.map((p, i) => { const a = accountById(p.accountId); const P = PLATFORMS[a?.platform] || PLATFORMS.other; const iss = checkPost(v, p); const s2 = st[p.status] || st.planned;
       return `<div class="card" style="margin-bottom:8px;border-left:3px solid ${P.color}"><div class="row"><b>${esc(a?.name || 'Removed account')}</b><span class="pill">${esc(p.cut === 'teaser' ? 'Vertical teaser' : 'Main video')}</span>${statusChip(p)}<span class="sp"></span>
@@ -176,7 +177,8 @@ function bind(main, v) {
   const refresh = () => draw(main, v);
   $('#back').onclick = () => go('writer');
   $('#delv').onclick = async () => { if (await confirmBox('Delete this video?', 'Its script and settings are removed from this device. A built project stays in the Studio.', 'Delete', true)) { await remove('videos', v.id); go('writer'); } };
-  $('#title').onchange = (e) => { v.title = e.target.value; persist(); };
+  const tt = $('#title'); const fit = () => { tt.style.height = 'auto'; tt.style.height = tt.scrollHeight + 'px'; }; fit(); tt.oninput = fit; tt.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); tt.blur(); } };
+  tt.onchange = (e) => { v.title = e.target.value.replace(/\s*\n\s*/g, ' '); persist(); };
   $('#ch').onchange = (e) => { v.channelId = e.target.value; persist(); };
   $('#fmt').onchange = (e) => { v.format = e.target.value; persist(); refresh(); };
   $('#stage').onchange = (e) => { v.stage = e.target.value; persist(); };

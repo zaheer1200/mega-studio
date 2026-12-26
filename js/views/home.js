@@ -36,7 +36,7 @@ export async function render(main) {
     <button class="stat" data-go="connect"><span>Accounts connected</span><b>${connected}</b></button>
   </div>
   ${due.length ? `<div class="card due"><h3>${due.length} post${due.length > 1 ? 's are' : ' is'} due now</h3>${due.map(({ v, p, acc }) => `<div class="lrow">${pmark(acc?.platform || 'other', 28)}<div class="sp"><b>${esc(v.title)}</b><small>${esc(acc?.name || '')} · ${esc(p.at.slice(11))}</small></div></div>`).join('')}<button class="pri sm" data-go="queue-posts">Open the posts</button></div>` : ''}
-  <div class="quick">${[['research', 'Find ideas', 'Breakouts and trends'], ['writer', 'Write a script', 'Hooks, titles and checks'], ['studio', 'Open the Studio', 'Edit and export'], ['thumbs', 'Make a thumbnail', 'Templates per brand'], ['connect', 'Connect accounts', 'YouTube, Instagram and more']].map(([r, t, d]) => `<button class="qa" data-go="${r}"><b>${t}</b><span>${d}</span></button>`).join('')}</div>
+  <div class="quick">${[['trends', 'See what is trending', 'YouTube, Shorts, Reddit, searches'], ['writer', 'Write a script', 'Hooks, titles and checks'], ['studio', 'Open the Studio', 'Edit and export'], ['thumbs', 'Make a thumbnail', 'Templates per brand'], ['connect', 'Connect accounts', 'YouTube, Instagram and more']].map(([r, t, d]) => `<button class="qa" data-go="${r}"><b>${t}</b><span>${d}</span></button>`).join('')}</div>
   <h2>Today for each brand</h2>
   <div class="grid">${S.channels.filter((c) => c.status !== 'paused').map((ch) => {
     const yt = ch.yt !== false;
