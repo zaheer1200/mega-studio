@@ -44,7 +44,8 @@ export async function exportAll(withMedia = false) {
   for (const s of ['channels', 'videos', 'ideas', 'projects', 'uploads', 'accounts']) out[s] = await all(s);
   // Sign-in tokens stay on this device: a backup file never carries them.
   out.accounts = out.accounts.map(({ igToken, igTokenAt, igTokenExp, ...a }) => a);
-  out.settings = await kvGet('settings');
+  // Keys stay out of backup files too; paste them again after a restore.
+  const st = await kvGet('settings'); out.settings = st && { ...st, apiKey: '', ai: { ...(st.ai || {}), key: '' } };
   if (withMedia) {
     out.blobs = {};
     for (const k of await blobKeys()) {
@@ -56,7 +57,7 @@ export async function exportAll(withMedia = false) {
 }
 export async function importAll(data) {
   for (const s of ['channels', 'videos', 'ideas', 'projects', 'uploads', 'accounts']) for (const o of data[s] || []) { if (s === 'accounts') { const cur = await get(s, o.id); if (cur?.igToken && !o.igToken) Object.assign(o, { igToken: cur.igToken, igTokenAt: cur.igTokenAt, igTokenExp: cur.igTokenExp }); } await put(s, o); }
-  if (data.settings) await kvSet('settings', data.settings);
+  if (data.settings) { const cur = (await kvGet('settings')) || {}; await kvSet('settings', { ...data.settings, apiKey: data.settings.apiKey || cur.apiKey || '', ai: { ...(data.settings.ai || {}), key: data.settings.ai?.key || cur.ai?.key || '' } }); }
   for (const [k, v] of Object.entries(data.blobs || {})) await blobSet(k, b64ToBlob(v.data, v.type));
 }
 function blobToB64(b) { return new Promise((r) => { const f = new FileReader(); f.onload = () => r(String(f.result).split(',')[1]); f.readAsDataURL(b); }); }

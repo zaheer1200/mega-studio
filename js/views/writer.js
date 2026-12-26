@@ -14,6 +14,7 @@ import { nextSlot } from './queue.js';
 import { go } from '../app.js';
 import { PLATFORMS, planPosts, accountById, checkPost } from '../platforms.js';
 import { postNow, markPosted } from '../publish.js';
+import { seoScore, suggestTags, readability, snippets, saveSnippets } from '../seo.js';
 
 export async function render(main, arg) {
   const v = arg && byId('videos', arg);
@@ -95,14 +96,14 @@ function draw(main, v) {
       <span class="pill" style="color:${sc >= 80 ? 'var(--ok)' : sc >= 60 ? 'var(--warn)' : 'var(--acc)'}">Script score ${sc}/100</span>
       <span class="sp"></span>
       <select id="tpl" style="width:auto"><option value="">Template…</option>${Object.keys(SCRIPT_TEMPLATES).map((k) => `<option value="${k}">${{ long: 'Long video (8 min)', short: 'Short (30-50 s)', dawn: 'Daily Dawn recap (60 s)', sleep: 'Sleep documentary' }[k]}</option>`).join('')}</select>
-      <button id="hook">Hooks</button>
+      <button id="hook">Hooks</button><button id="snip">Snippets</button><button id="prompter">Teleprompter</button>
       ${aiReady() ? '<button id="ai">Draft with my AI key</button>' : ''}
       <button id="listen">Listen</button>
     </div>
     <datalist id="cn"></datalist>
     <div id="scenes">${v.scenes.map((s, i) => sceneRow(s, i, v)).join('') || '<div class="empty">No scenes yet. Pick a template, paste a script, or add a scene.</div>'}</div>
     <div class="row" style="margin:10px 0"><button id="addsc">+ Scene</button><button id="voices">Make all voices</button><span class="sp"></span><button class="pri" id="build">${v.projectId ? 'Rebuild video' : 'Build video'}</button>${v.projectId ? '<button id="open">Open in Studio</button>' : ''}</div>
-    <div class="card"><h3 style="margin-top:0">Checks</h3><ul class="lint">${L.map(([k, t]) => `<li style="color:${k === 'bad' ? '#ff8a80' : k === 'warn' ? 'var(--warn)' : 'var(--dim)'}">${esc(t)}</li>`).join('') || '<li style="color:var(--ok)">Nothing to fix.</li>'}</ul></div>
+    <div class="card"><h3 style="margin-top:0">Checks</h3><ul class="lint">${L.map(([k, t]) => `<li style="color:${k === 'bad' ? '#ff8a80' : k === 'warn' ? 'var(--warn)' : 'var(--dim)'}">${esc(t)}</li>`).join('') || '<li style="color:var(--ok)">Nothing to fix.</li>'}</ul>${readHtml(v)}</div>
   </section>
   <section id="t-pack" hidden>${packTab(v)}</section>
   <section id="t-upload" hidden>${uploadTab(v)}</section>
@@ -126,14 +127,17 @@ function packTab(v) {
   const ch = channelOf(v); const kw = v.keyword || v.title || 'this';
   const gen = TITLE_PATTERNS.map((p) => p.replace('{K}', kw.replace(/\b\w/g, (c) => c.toUpperCase())).replace('{n}', v.format === 'long' ? '8' : '60'));
   const titles = [...new Set([...(v.titles || []), ...gen])];
-  return `<div class="row"><button id="aipack" ${aiReady() ? '' : 'hidden'}>Write titles and description with my AI key</button><button id="desc">Build description</button><button id="thumb">Make thumbnail</button></div>
+  const seo = seoScore(v);
+  return `<div class="card seocard"><div class="ring" style="--p:${seo.score}"><b>${seo.score}</b></div><div class="sp"><h3 style="margin:0">SEO score</h3><p class="dim small" style="margin:2px 0 6px">How well the title, description and tags match your keyword "${esc(v.keyword || 'not set')}".</p>
+    ${seo.fix.length ? `<ul class="lint">${seo.fix.map((t) => `<li style="color:var(--warn)">${esc(t)}</li>`).join('')}</ul>` : '<p class="ok small">Everything checks out.</p>'}<details><summary class="small">What is already good (${seo.good.length})</summary><ul class="lint">${seo.good.map((t) => `<li class="ok">${esc(t)}</li>`).join('')}</ul></details></div></div>
+    <div class="row"><button id="aipack" ${aiReady() ? '' : 'hidden'}>Write titles and description with my AI key</button><button id="desc">Build description</button><button id="thumb">Make thumbnail</button></div>
     <h3>Titles (scored 1-10: length, keyword, curiosity, honesty)</h3>
     <table><tbody>${titles.slice(0, 16).map((t) => `<tr><td>${esc(t)}</td><td style="width:60px"><b>${titleScore(t, v.keyword)}</b></td><td style="width:70px">${t.length} ch</td><td style="width:70px"><button class="sm" data-usetitle="${esc(t)}">Use</button></td></tr>`).join('')}</tbody></table>
     <label class="fld" style="margin-top:12px">Description<textarea id="descr" rows="12">${esc(v.description || '')}</textarea></label>
     <label class="fld">Tags (comma separated, a few only)<input id="tags" value="${esc(v.tags || '')}"></label>
     <label class="fld">Pinned comment<input id="pinned" value="${esc(v.pinned || '')}"></label>
     <label class="fld">Thumbnail idea (one subject, 1-3 words)<input id="thumbBrief" value="${esc(v.thumbBrief || '')}"></label>
-    <div class="row"><button id="copyd">Copy description</button><button id="copyt">Copy tags</button></div>`;
+    <div class="row"><button id="findtags" class="pri">Find tags</button><button id="copyd">Copy description</button><button id="copyt">Copy tags</button></div>`;
 }
 function uploadTab(v) {
   return `<div class="g2">
@@ -228,6 +232,9 @@ function bind(main, v) {
   $('#pinned').onchange = (e) => { v.pinned = e.target.value; persist(); };
   $('#thumbBrief').onchange = (e) => { v.thumbBrief = e.target.value; persist(); };
   $('#copyd').onclick = () => copyText(v.description || ''); $('#copyt').onclick = () => copyText(v.tags || '');
+  $('#findtags').onclick = async () => { const k = v.keyword || v.title; if (!k) return toast('Set a target keyword first'); $('#findtags').textContent = 'Finding…'; try { const t = await suggestTags(k, v.title); const cur = String(v.tags || '').split(',').map((x) => x.trim()).filter(Boolean); v.tags = [...new Set([...cur, ...t])].join(', ').slice(0, 495); await persist(); $('#tags').value = v.tags; toast(`${t.length} tags found`); } catch (er) { toast(er.message, 6000); } $('#findtags').textContent = 'Find tags'; };
+  $('#snip').onclick = () => openSnippets(v, persist, refresh);
+  $('#prompter').onclick = () => { sessionStorage.setItem('ms-prompter', v.id); go('record'); };
   $('#thumb').onclick = async () => { const p = await thumbProject(v); go('studio', p.id); };
   // upload tab
   const up = { priv: 'privacy', pub: 'publishAt', cat: 'categoryId', lang: 'lang' };
@@ -302,4 +309,26 @@ export async function thumbProject(v, template = 'map') {
   T('Graphics').clips.push(newClip('adjust', p, { start: 0, dur: 1, fx: { vignette: 0.45, sat: 1.15, contrast: 1.08 } }));
   await save('projects', p); v.thumbProjectId = p.id; await save('videos', v);
   return p;
+}
+
+function readHtml(v) {
+  const r = readability(v.scenes.map((s) => s.vo).join('\n')); if (!r) return '';
+  const tone = r.flesch >= 65 ? 'ok' : r.flesch >= 50 ? '' : 'bad';
+  return `<h3>Readability</h3><p class="small"><span class="chip ${tone === 'ok' ? 'ok' : tone === 'bad' ? 'warn' : ''}">${esc(r.grade)} · ${r.flesch}</span> ${r.wps} words a sentence on average (aim for 8 to 16 when spoken).</p>
+    <ul class="lint">${r.long.slice(0, 4).map((x) => `<li style="color:var(--warn)">Long sentence: "${esc(x.slice(0, 90))}${x.length > 90 ? '…' : ''}"</li>`).join('')}${r.passive.slice(0, 3).map((x) => `<li style="color:var(--dim)">Passive voice: "${esc(x.slice(0, 80))}"</li>`).join('')}${r.repeated.map(([w, c]) => `<li style="color:var(--dim)">"${esc(w)}" is used ${c} times</li>`).join('')}${r.doubles.map((d) => `<li style="color:var(--bad)">Repeated word: "${esc(d)}"</li>`).join('')}</ul>`;
+}
+async function openSnippets(v, persist, refresh) {
+  let list = await snippets();
+  await modal({ title: 'Snippets', wide: true, body: '<p class="dim small">Hooks, endings, hashtags and chapter lists you reuse. Tap Copy, or Add to script to put one in a new scene.</p><div id="snl"></div><div class="g2" style="margin-top:10px"><input id="snk" placeholder="Label, e.g. Hook"><textarea id="snt" rows="2" placeholder="Text"></textarea></div><button class="sm" id="sna" style="margin-top:6px">Save snippet</button>',
+    actions: [{ label: 'Done', primary: true, value: null }],
+    onOpen: (w) => {
+      const draw = () => { w.querySelector('#snl').innerHTML = list.map((x, i) => `<div class="lrow"><span class="chip">${esc(x.k)}</span><div class="sp" style="white-space:pre-wrap;font-size:14px">${esc(x.t)}</div><button class="sm" data-cp="${i}">Copy</button><button class="sm" data-in="${i}">Add to script</button><button class="sm ghost" data-del="${i}">×</button></div>`).join(''); };
+      draw();
+      w.onclick = async (e) => { const d = e.target.dataset;
+        if (d.cp) copyText(list[+d.cp].t);
+        if (d.in) { v.scenes.push({ id: uid('s_'), vo: list[+d.in].t.replace('{topic}', v.keyword || 'this'), screen: '', visual: 'text', sfx: 'none' }); await persist(); toast('Added as a new scene'); }
+        if (d.del) { list.splice(+d.del, 1); await saveSnippets(list); draw(); }
+        if (e.target.id === 'sna') { const t = w.querySelector('#snt').value.trim(); if (!t) return; list.push({ k: w.querySelector('#snk').value.trim() || 'Note', t }); await saveSnippets(list); w.querySelector('#snt').value = ''; draw(); } };
+    } });
+  refresh();
 }

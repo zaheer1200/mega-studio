@@ -116,5 +116,5 @@ export async function fileForPost(video, post) {
 }
 export function dueNow(withinMin = 90) {
   const now = Date.now();
-  return allPosts().filter(({ p }) => p.status === 'planned' && p.at && parseLocalDT(p.at).getTime() <= now + withinMin * 60000);
+  return allPosts().filter(({ p }) => ['planned', 'approved', 'awaiting'].includes(p.status) && p.at && parseLocalDT(p.at).getTime() <= now + withinMin * 60000);
 }

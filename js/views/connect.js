@@ -4,7 +4,7 @@
 import { $, esc, toast, modal, confirmBox } from '../util.js';
 import { S, save, byId, newAccount, saveSettings } from '../store.js';
 import { PLATFORMS } from '../platforms.js';
-import { signInRedirect, redirectUri } from '../youtube.js';
+import { signInRedirect, redirectUri, signOut, signedIn } from '../youtube.js';
 import { igTokenCheck, igTokenDaysLeft, metaTargets, metaSignedIn, metaSignInRedirect } from '../meta.js';
 import { editAccount } from './accounts.js';
 
@@ -46,7 +46,7 @@ export async function render(main) {
       const P = PLATFORMS[k]; const st = platformState(k);
       return `<section class="pcard">
         <div class="pc-head">${pmark(k)}<div class="sp"><h3>${esc(P.label)}</h3><p class="dim">${esc(BLURB[k])}</p></div>${chip(st.label, st.tone)}</div>
-        ${st.rows.length ? `<ul class="pc-list">${st.rows.map((r) => `<li><span class="dot" style="background:${esc(r.brand?.color || '#888')}"></span><div class="sp"><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></div>${r.ok ? '<span class="tick" title="Connected">✓</span>' : ''}${r.acc ? `<button class="sm ghost" data-manage="${r.acc.id}">Manage</button>` : `<button class="sm" data-ytb="${r.brand.id}">${r.ok ? 'Sign in again' : 'Continue with Google'}</button>`}</li>`).join('')}</ul>` : `<p class="pc-empty">No ${esc(P.label)} account yet.</p>`}
+        ${st.rows.length ? `<ul class="pc-list">${st.rows.map((r) => `<li><span class="dot" style="background:${esc(r.brand?.color || '#888')}"></span><div class="sp"><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></div>${r.ok ? '<span class="tick" title="Connected">✓</span>' : ''}${r.acc ? `<button class="sm ghost" data-manage="${r.acc.id}">Manage</button>` : signedIn(r.brand.id) ? `<button class="sm ghost" data-yout="${r.brand.id}">Sign out</button>` : `<button class="sm" data-ytb="${r.brand.id}">${r.ok ? 'Sign in again' : 'Continue with Google'}</button>`}</li>`).join('')}</ul>` : `<p class="pc-empty">No ${esc(P.label)} account yet.</p>`}
         <div class="pc-foot"><button class="${['youtube', 'instagram', 'facebook'].includes(k) ? 'pri' : ''}" data-connect="${k}">${k === 'youtube' ? (st.ready ? 'Link YouTube channels' : 'Connect YouTube') : ['instagram', 'facebook'].includes(k) ? `Connect ${esc(P.label)}` : `Add ${esc(P.label)} account`}</button></div>
       </section>`;
     }).join('')}</div>
@@ -60,6 +60,7 @@ export async function render(main) {
     if (d.connect) await connectPlatform(d.connect, null, draw);
     if (d.manage) editAccount(byId('accounts', d.manage), main, false, () => draw());
     if (d.ytb) await linkYouTube(byId('channels', d.ytb));
+    if (d.yout) { await signOut(d.yout); toast('Signed out of YouTube on this device'); draw(); }
   };
 }
 

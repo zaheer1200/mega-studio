@@ -27,7 +27,7 @@ export async function render(main, arg) {
       <span class="pill">${proj.w}×${proj.h} · ${proj.fps} fps</span>
       <button class="sm" id="undo" title="Undo (Ctrl+Z)">↶</button><button class="sm" id="redo" title="Redo (Ctrl+Y)">↷</button>
       <select id="add" style="width:auto"><option value="">＋ Add…</option>
-        <option value="file">Video, image or audio file</option><option value="text">Text</option><option value="title">Title preset</option><option value="lower">Lower third</option>
+        <option value="file">Video, image or audio file</option><option value="recording">A recording from Record</option><option value="text">Text</option><option value="title">Title preset</option><option value="lower">Lower third</option>
         <option value="counter">Number counter</option><option value="shape">Shape</option><option value="arrow">Arrow (draws on)</option><option value="timer">Countdown timer</option>
         <option value="map">Map</option><option value="solid">Background colour</option><option value="captions">Captions from voice</option>
         <option value="adjust">Adjustment layer (look)</option><option value="sfx">Sound effect</option><option value="record">Record my voice</option><option value="tts">Neural voice from text</option></select>
@@ -153,6 +153,12 @@ async function addThing(v) {
   before();
   const at = { start: st.t };
   if (v === 'file') { const files = await pickFile('video/*,image/*,audio/*', true); if (!files?.length) return; for (const f of files) await importFile(f); }
+  if (v === 'recording') {
+    const all = S.videos.flatMap((x) => (x.recordings || []).map((r) => ({ ...r, title: x.title })));
+    if (!all.length) { toast('No recordings yet. Use Record, then Save with this video.'); return; }
+    const pick = await modal({ title: 'Add a recording', body: all.map((r, i) => `<div class="lrow"><div class="sp"><b>${esc(r.title || 'Recording')}</b><small>${r.kind === 'mic' ? 'Voice' : r.kind === 'screen' ? 'Screen' : 'Camera'} · ${new Date(r.at).toLocaleString()}</small></div><button class="sm pri" data-r="${i}">Add</button></div>`).join(''), actions: [{ label: 'Cancel', value: null }], onOpen: (w, close) => { w.onclick = (e) => { if (e.target.dataset.r != null) close(all[+e.target.dataset.r]); }; } });
+    if (!pick) return; const b = await blobGet(pick.id); if (b) await importFile(new File([b], 'recording' + (/mp4/.test(b.type) ? '.mp4' : '.webm'), { type: b.type || 'video/webm' }));
+  }
   if (v === 'text') place(newClip('text', p, at));
   if (v === 'title') place(newClip('text', p, { ...at, dur: 3, text: { value: 'BIG *TITLE*', font: 'Anton', size: Math.round(m * 0.14), preset: 'words', upper: true, shadow: 1 }, anim: { in: { type: 'zoomOut', dur: 0.5, ease: 'out' } } }));
   if (v === 'lower') { place(newClip('shape', p, { ...at, dur: 4, shape: { kind: 'roundrect', fill: '#e8251a', radius: 0.12 }, props: { x: W * 0.3, y: H * 0.82, w: W * 0.46, h: m * 0.11 }, anim: { in: { type: 'wipeL', dur: 0.4 }, out: { type: 'wipeR', dur: 0.3 } } })); place(newClip('text', p, { ...at, dur: 4, text: { value: 'Name or place', size: Math.round(m * 0.05), align: 'left' }, props: { x: W * 0.1, y: H * 0.82 }, anim: { in: { type: 'slideR', dur: 0.4 } } })); }

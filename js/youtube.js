@@ -7,7 +7,7 @@ import { kvGet, kvSet } from './db.js';
 
 const API = 'https://www.googleapis.com/youtube/v3/';
 export const hasKey = () => !!S.settings.apiKey;
-async function api(path, params = {}, token) {
+export async function api(path, params = {}, token) {
   const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== ''));
   if (!token) qs.set('key', S.settings.apiKey);
   const r = await fetch(API + path + '?' + qs, { headers: token ? { Authorization: 'Bearer ' + token } : {} });
@@ -19,7 +19,7 @@ const n = (v) => +v || 0;
 export const isoDaysAgo = (d) => new Date(Date.now() - d * 864e5).toISOString();
 export function parseDur(iso) { const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso || ''); return m ? n(m[1]) * 3600 + n(m[2]) * 60 + n(m[3]) : 0; }
 
-async function withStats(ids) {
+export async function withStats(ids) {
   const out = [];
   for (let i = 0; i < ids.length; i += 50) {
     const j = await api('videos', { part: 'snippet,statistics,contentDetails', id: ids.slice(i, i + 50).join(',') });
@@ -27,7 +27,7 @@ async function withStats(ids) {
   }
   return out.map((v) => ({ id: v.id, title: v.snippet.title, channelId: v.snippet.channelId, channel: v.snippet.channelTitle, published: v.snippet.publishedAt, thumb: v.snippet.thumbnails?.medium?.url, tags: v.snippet.tags || [], views: n(v.statistics.viewCount), likes: n(v.statistics.likeCount), comments: n(v.statistics.commentCount), secs: parseDur(v.contentDetails.duration) }));
 }
-async function channelStats(ids) {
+export async function channelStats(ids) {
   const map = new Map(); const u = [...new Set(ids)];
   for (let i = 0; i < u.length; i += 50) {
     const j = await api('channels', { part: 'statistics,snippet', id: u.slice(i, i + 50).join(',') });
@@ -82,7 +82,8 @@ export async function expandKeyword(seed, mods = ['', 'why ', 'how ', 'what if '
 }
 
 // ---------- OAuth (per channel) ----------
-const SCOPES = 'https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/yt-analytics.readonly';
+// Only what the app uses: upload, manage your own videos, playlists, thumbnails and captions, read your analytics.
+const SCOPES = 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl https://www.googleapis.com/auth/yt-analytics.readonly';
 const tokens = new Map(); // channelId -> {token, exp}
 let gis;
 function loadGIS() {
@@ -122,6 +123,13 @@ export async function signIn(chId, hint = '') {
     client.requestAccessToken();
   });
 }
+// Sign out of one channel on this device, and ask Google to cancel that sign-in.
+export async function signOut(chId) {
+  const t = tokens.get(chId); tokens.delete(chId); await keepTokens();
+  if (t?.token) { try { await fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(t.token), { method: 'POST' }); } catch { /* offline */ } }
+}
+export async function signOutAll() { for (const k of [...tokens.keys()]) await signOut(k); }
+export const signedIn = (chId) => !!tokenFor(chId);
 export async function myChannel(token) { const j = await api('channels', { part: 'snippet,statistics,contentDetails', mine: true }, token); return j.items?.[0]; }
 export async function myPlaylists(token) { const j = await api('playlists', { part: 'snippet', mine: true, maxResults: 50 }, token); return j.items.map((p) => ({ id: p.id, title: p.snippet.title })); }
 

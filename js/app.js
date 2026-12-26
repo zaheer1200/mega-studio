@@ -15,23 +15,24 @@ const ICON = {
   queue: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
   analytics: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   guide: '<path d="M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-5a3 3 0 0 0-3 3"/>',
+  record: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/>',
   connect: '<path d="M9 15l6-6"/><path d="M11 6l1.5-1.5a4.2 4.2 0 0 1 6 6L17 12"/><path d="M13 18l-1.5 1.5a4.2 4.2 0 0 1-6-6L7 12"/>',
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   setup: '<path d="M5 13l4 4L19 7"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/>',
 };
 export const ROUTES = [
-  ['home', 'Home'], ['research', 'Research'], ['ideas', 'Ideas'], ['writer', 'Writer'], ['studio', 'Studio'], ['thumbs', 'Thumbnails'],
+  ['home', 'Home'], ['research', 'Research'], ['ideas', 'Ideas'], ['writer', 'Writer'], ['studio', 'Studio'], ['record', 'Record'], ['thumbs', 'Thumbnails'],
   ['queue', 'Queue'], ['connect', 'Connect'], ['channels', 'Brands'], ['analytics', 'Analytics'], ['guide', 'Guide'], ['settings', 'Settings'],
 ];
-const GROUPS = [[null, ['home']], ['Create', ['research', 'ideas', 'writer', 'studio', 'thumbs']], ['Publish', ['queue', 'connect', 'channels']], ['Grow', ['analytics', 'guide']]];
+const GROUPS = [[null, ['home']], ['Create', ['research', 'ideas', 'writer', 'studio', 'record', 'thumbs']], ['Publish', ['queue', 'connect', 'channels']], ['Grow', ['analytics', 'guide']]];
 const PHONE = ['home', 'writer', 'studio', 'queue'];
 const views = {
   home: () => import('./views/home.js'), channels: () => import('./views/accounts.js'), research: () => import('./views/research.js'),
   ideas: () => import('./views/ideas.js'), writer: () => import('./views/writer.js'), studio: () => import('./views/studio.js'),
   thumbs: () => import('./views/thumbs.js'), queue: () => import('./views/queue.js'), analytics: () => import('./views/analytics.js'),
   guide: () => import('./views/guide.js'), settings: () => import('./views/settings.js'), connect: () => import('./views/connect.js'),
-  setup: () => import('./views/setup.js'),
+  setup: () => import('./views/setup.js'), approve: () => import('./views/approve.js'), record: () => import('./views/record.js'),
 };
 const LABEL = Object.fromEntries(ROUTES);
 const ico = (r) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[r] || ICON.more}</svg>`;
@@ -72,7 +73,8 @@ async function boot() {
   try { await load(); } catch (e) { $('#main').innerHTML = `<div class="card"><h2>Storage is not available here</h2><p>This browser blocked on-device storage. Open the app from its own address (see Settings, Hosting) so it can save your work.</p><pre>${esc(e.message)}</pre></div>`; return; }
   drawNav(); onChange((w) => { if (w === 'settings') drawNav(); });
   const { loadTokens } = await import('./youtube.js'); const { loadMetaToken } = await import('./meta.js');
-  await Promise.all([loadTokens(), loadMetaToken()]);
+  const { loadGmail } = await import('./gmail.js');
+  await Promise.all([loadTokens(), loadMetaToken(), loadGmail()]);
   const back = await finishSignIn();
   // A first visit opens the setup guide; it can be closed and found again under More.
   if (!back && !S.settings.setupDone && !S.settings.setupSeen && (!location.hash || location.hash === '#home')) { S.settings.setupSeen = true; saveSettings(); history.replaceState(null, '', '#setup'); }

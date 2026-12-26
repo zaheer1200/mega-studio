@@ -8,6 +8,7 @@ import { publishInstagramReel, publishFacebookReel, igTokenRenew } from './meta.
 export async function postNow(video, post) {
   const acc = accountById(post.accountId); if (!acc) return toast('That account was removed');
   const P = PLATFORMS[acc.platform] || PLATFORMS.other; const issues = checkPost(video, post);
+  if (acc.needsApproval && !post.approved) return askApproval(video, post, acc);
   const f = await fileForPost(video, post);
   if (!f?.blob) return toast(post.cut === 'teaser' ? 'Make and export the vertical teaser first (Studio: Vertical cut)' : 'Export the video first');
   const viaApi = acc.method === 'api' && ((acc.platform === 'instagram' && acc.igId) || (acc.platform === 'facebook' && acc.pageId));
@@ -40,3 +41,15 @@ export async function postNow(video, post) {
 }
 export async function markPosted(video, post) { post.status = 'posted'; post.doneAt = Date.now(); await save('videos', video); }
 export { byId };
+
+// Posts to accounts marked "ask me by email first" wait for the Approve link in your Gmail.
+export async function askApproval(video, post, acc) {
+  const { gmailReady, gmailSignInRedirect, requestApproval, gmailAddress } = await import('./gmail.js');
+  const waiting = post.status === 'awaiting';
+  const go = await modal({ title: 'Approve this post by email first', body: `<p>${esc(acc.name)} is set to wait for your OK. The app emails you the caption with Approve and Reject links${gmailAddress() ? ' at <b>' + esc(gmailAddress()) + '</b>' : ''}. After you press Approve in the email, this post opens with a Share button.</p>${waiting ? '<p class="dim">An approval email already went out. Sending again makes a new email with the same links.</p>' : ''}${gmailReady() ? '' : '<p class="dim">First the app needs your Gmail sign-in, with permission to send email only. You come straight back here.</p>'}`,
+    actions: [{ label: 'Cancel', value: null }, { label: gmailReady() ? (waiting ? 'Send again' : 'Send approval email') : 'Continue with Google', primary: true, value: true }] });
+  if (!go) return;
+  if (!gmailReady()) { try { gmailSignInRedirect(location.hash.slice(1) || 'queue-posts'); } catch (e) { toast(e.message, 7000); } return; }
+  try { await requestApproval(video, post, acc); toast('Approval email sent. Open it and press Approve.', 6000); }
+  catch (e) { if (e.message === 'signin') { gmailSignInRedirect(location.hash.slice(1) || 'queue-posts'); return; } toast(e.message, 8000); }
+}

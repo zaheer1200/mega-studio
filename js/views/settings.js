@@ -39,6 +39,17 @@ export async function render(main) {
       <li>Paste the App ID above, then in Connect press Continue with Facebook.</li></ol>
       <p class="dim">While the Meta app is in development mode it posts only to accounts of people who have a role on the app, which includes you. Instagram's API has no scheduled publishing, so Instagram posts go out when you press Post at the planned time; Facebook Page Reels can be scheduled. Instagram needs MP4 (H.264 + AAC) files.</p></details>
     <h3>TikTok and the others</h3><p class="dim" style="font-size:14px">TikTok's posting API keeps posts private until TikTok audits the app and needs a server for its secret, so the app sends the video to the TikTok app on your phone with the caption copied. Threads, X, WhatsApp and LinkedIn work the same way.</p></div>
+  <div class="card"><h2 style="margin-top:0">Approvals by email</h2>
+    <p class="dim" style="font-size:14px">Accounts marked "Ask me by email" (WhatsApp channels by default) wait for your OK. The app sends you an email from your own Gmail with Approve and Reject links, and posts nothing until you approve.</p>
+    <label class="fld">Send approval emails to<input id="apm" type="email" value="${esc(s.approvalEmail || '')}" placeholder="you@gmail.com"></label>
+    <div class="row"><span class="dim" id="gms"></span><span class="sp"></span><button class="sm" id="gmon">Connect Gmail</button><button class="sm ghost" id="gmoff">Disconnect Gmail</button></div>
+    <p class="dim" style="font-size:12px">Needs the Gmail API turned on in your Google project. The app asks only for permission to send email.</p></div>
+  <div class="card"><h2 style="margin-top:0">Privacy and security</h2><ul style="font-size:14px;padding-left:18px;margin:4px 0 10px">
+    <li>Your videos, scripts, keys and sign-ins are saved only in this browser on this device. The app has no server.</li>
+    <li>Sign-ins expire on their own (Google and Facebook in about an hour; an Instagram token in 60 days) and are never put in backup files. Your API and AI keys are left out of backups too.</li>
+    <li>The app talks only to Google, YouTube, Meta, the AI service you pick and the free font, map and voice files it loads.</li>
+    <li>It asks for the fewest permissions that work: YouTube upload and your own videos, read-only analytics, Facebook Pages and Instagram posting, and Gmail send-only.</li></ul>
+    <button class="danger" id="outall">Sign out of everything on this device</button></div>
   <div class="card"><h2 style="margin-top:0">Optional AI writing key</h2>
     <p class="dim" style="font-size:14px">Off by default. The templates, hooks, checks and scoring work without it. With a free key from Google AI Studio (Gemini) or an OpenAI-compatible service (for example Groq's free tier), the Writer and Autopilot can draft scripts, titles and descriptions.</p>
     <label class="fld">Service<select id="aip"><option value="none">None</option><option value="gemini" ${s.ai.provider === 'gemini' ? 'selected' : ''}>Google Gemini (AI Studio key)</option><option value="openai" ${s.ai.provider === 'openai' ? 'selected' : ''}>OpenAI-compatible</option></select></label>
@@ -55,6 +66,15 @@ export async function render(main) {
   <h2>Run it on your own web address (free)</h2><div class="card"><ol><li>Download the app's zip and unzip it.</li><li>On github.com, create a new public repository (for example <code>mega-studio</code>) and upload all the unzipped files (Add file → Upload files).</li><li>Settings → Pages → Source: Deploy from a branch → <code>main</code>, folder <code>/</code>. Save.</li><li>After a minute your app is at <code>https://YOUR-NAME.github.io/mega-studio/</code>. Open it in Chrome on your phone and install it.</li><li>Add that address to your OAuth client's "Authorized JavaScript origins".</li></ol><p class="dim">Cloudflare Pages or Netlify (drag the folder in) work the same way. The app has no server: your videos, keys and scripts stay on your device.</p></div>
   <h2>Licences</h2><p class="dim" style="font-size:13px">Mediabunny (MPL-2.0), topojson-client (ISC), world-atlas / Natural Earth borders (public domain), flag-icons (MIT), kokoro-js (Apache 2.0) and the Kokoro-82M voice (Apache 2.0), fonts Inter, Oswald, Bebas Neue, Anton, Montserrat, Noto Nastaliq Urdu (SIL Open Font License). Sound effects are generated in code by this app.</p>`;
   const set = async (fn) => { fn(); await saveSettings(); toast('Saved'); };
+  $('#apm').onchange = (e) => set(() => (s.approvalEmail = e.target.value.trim()));
+  import('../gmail.js').then((g) => { $('#gms').textContent = g.gmailReady() ? 'Gmail connected' + (g.gmailAddress() ? ': ' + g.gmailAddress() : '') : 'Gmail not connected'; $('#gmon').onclick = () => { try { g.gmailSignInRedirect('settings'); } catch (er) { toast(er.message, 6000); } }; $('#gmoff').onclick = async () => { await g.gmailSignOut(); toast('Gmail disconnected'); render(main); }; });
+  $('#outall').onclick = async () => {
+    if (!(await confirmBox('Sign out of everything on this device?', 'YouTube, Facebook and Gmail sign-ins are removed and Google is asked to cancel them. Instagram tokens are removed from your accounts. Your videos and settings stay.', 'Sign out', true))) return;
+    const yt = await import('../youtube.js'); const me = await import('../meta.js'); const g = await import('../gmail.js'); const st = await import('../store.js');
+    await yt.signOutAll(); await me.metaSignOut(); await g.gmailSignOut();
+    for (const a of st.S.accounts.filter((x) => x.igToken)) { Object.assign(a, { igToken: '', igTokenAt: 0, igTokenExp: 0, method: a.pageId ? 'api' : 'share' }); if (!a.pageId) a.igId = ''; await st.save('accounts', a); }
+    toast('Signed out everywhere on this device'); render(main);
+  };
   $('#metaAppId').onchange = (e) => set(() => (s.metaAppId = e.target.value.trim()));
   for (const id of ['apiKey', 'oauthClientId', 'region']) $('#' + id).onchange = (e) => set(() => (s[id] = id === 'region' ? e.target.value.toUpperCase() : e.target.value.trim()));
   $('#kv').onchange = (e) => set(() => (s.voice.kokoroVoice = e.target.value)); $('#vs').onchange = (e) => set(() => (s.voice.speed = +e.target.value));

@@ -25,6 +25,7 @@ export async function load() {
   if (!S.channels.length) await seed();
   if (!S.settings.accountsSeeded) { await seedAccounts(); S.settings.accountsSeeded = true; await saveSettings(); }
   if (!S.settings.fix3) await fixPlatforms();
+  if (!S.settings.fix4) { for (const a of S.accounts.filter((x) => x.platform === 'whatsapp' && x.needsApproval == null)) { a.needsApproval = true; await save('accounts', a); } S.settings.fix4 = true; await saveSettings(); }
 }
 export async function saveSettings() { await db.kvSet('settings', S.settings); emit('settings'); }
 export async function save(store, obj) {
@@ -79,7 +80,9 @@ async function seed() {
 // A channel above is a brand/project with its own YouTube channel. Accounts are the other places
 // the same brand posts to. Routes say which video (and which cut) goes to which account, and when.
 export function newAccount(p = {}) {
-  return Object.assign({ id: uid('ac_'), platform: 'instagram', name: '', handle: '', brandId: S.channels[0]?.id, formats: ['short'], slots: ['19:00'], daily: 1, delayMin: 0, method: 'share', hashtags: '', status: 'active', note: '' }, p);
+  const o = Object.assign({ id: uid('ac_'), platform: 'instagram', name: '', handle: '', brandId: S.channels[0]?.id, formats: ['short'], slots: ['19:00'], daily: 1, delayMin: 0, method: 'share', hashtags: '', status: 'active', note: '' }, p);
+  if (o.needsApproval == null) o.needsApproval = o.platform === 'whatsapp';
+  return o;
 }
 export function routesOf(brand) { return brand?.routes || []; }
 // Zaheer | Dawn Brief & English is an Instagram page (zaheer.dawnbrief) with no YouTube channel, and
@@ -89,6 +92,7 @@ async function fixPlatforms() {
   if (dawn && !dawn.ytChannelId) { dawn.yt = false; await save('channels', dawn); }
   const map = S.channels.find((c) => /mapinfo/i.test(c.name));
   if (map) for (const a of S.accounts.filter((x) => x.brandId === map.id && ['instagram', 'facebook', 'tiktok'].includes(x.platform) && !x.igId && !x.pageId)) { a.status = 'paused'; await save('accounts', a); }
+  for (const a of S.accounts.filter((x) => x.platform === 'whatsapp' && x.needsApproval == null)) { a.needsApproval = true; await save('accounts', a); }
   S.settings.fix3 = true; await saveSettings();
 }
 async function seedAccounts() {

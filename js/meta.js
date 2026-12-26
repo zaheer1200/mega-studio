@@ -23,7 +23,7 @@ function loadSDK() {
   return sdk;
 }
 export const metaSignedIn = () => !!user && user.exp > Date.now() + 60000;
-const SCOPE = 'pages_show_list,pages_read_engagement,pages_manage_posts,business_management,instagram_basic,instagram_content_publish,publish_video';
+const SCOPE = 'pages_show_list,pages_read_engagement,pages_manage_posts,business_management,instagram_basic,instagram_content_publish';
 export async function loadMetaToken() { try { const u = await kvGet('metaUser'); if (u?.exp > Date.now() + 60000) user = u; } catch { /* storage off */ } }
 async function keep() { try { await kvSet('metaUser', user); } catch { /* storage off */ } }
 // Same-tab Facebook sign-in: the page goes to Facebook's own login and comes back with the access.
@@ -38,6 +38,7 @@ export async function acceptMetaReturn(p) {
   if (p.get('error')) throw new Error(p.get('error_reason') === 'user_denied' ? 'Facebook sign-in was cancelled.' : 'Facebook sign-in failed: ' + (p.get('error_description') || p.get('error')).replace(/\+/g, ' '));
   user = { token: p.get('access_token'), exp: Date.now() + (+p.get('expires_in') || 3600) * 1000 }; targets = null; await keep();
 }
+export async function metaSignOut() { user = null; targets = null; try { await kvSet('metaUser', null); } catch { /* storage off */ } }
 export async function metaSignIn() {
   const FB = await loadSDK();
   const r = await new Promise((res) => FB.login(res, { scope: SCOPE, return_scopes: true }));

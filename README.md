@@ -76,3 +76,16 @@ Open **Connect** (or the setup guide that opens on first use). Each platform has
 - **Facebook Page:** Continue with Facebook and pick the Page.
 - **TikTok, Threads, X, WhatsApp, LinkedIn:** add the account; posts go out with Share from your phone, caption copied.
 Brands without a YouTube channel (like an Instagram page) are supported: untick "Has a YouTube channel" in the setup guide or the brand's settings.
+
+## Growth tools (new)
+- **Research, Keyword score:** demand against competition (0 to 100), related searches, the tags top videos use, words in their titles, and the top results by views a day.
+- **Research, Competitors:** follow channels; each check saves a snapshot, so you see their subscriber and view growth and their new uploads.
+- **Writer:** an SEO score with a fix list, Find tags, readability checks for the script, and a Snippets library for hooks, endings and chapter lists.
+- **Record:** a teleprompter with camera, screen or voice recording; saved recordings can be added in the Studio.
+- **Approvals by email:** accounts marked "Ask me by email" (WhatsApp channels by default) get an email from your own Gmail with Approve and Reject links. Nothing posts until you approve, and then you post with one tap. WhatsApp has no official API for Channels, so the app never posts there by itself. Turn on the Gmail API in your Google project for this.
+
+## Security
+- No server: videos, keys and sign-ins live only in this browser. Sign-ins expire (about an hour; Instagram tokens 60 days and renew) and are never written to backups; API and AI keys are left out of backups.
+- A Content Security Policy limits scripts to this app, Google and Facebook sign-in, YouTube autocomplete and the jsDelivr fallbacks.
+- Fewest permissions: YouTube upload and force-ssl (your own videos, playlists, thumbnails, captions), Analytics read-only, Facebook Pages and Instagram posting, Gmail send-only.
+- Settings has "Sign out of everything on this device"; Connect has Sign out per channel and Disconnect per account.

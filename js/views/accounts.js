@@ -44,6 +44,7 @@ export async function editAccount(a, main, isNew = false, after = render) {
     <label class="fld">Name in the app<input id="nm" value="${esc(a.name)}" placeholder="MapInfo on Instagram"></label><label class="fld">Handle or page name<input id="hd" value="${esc(a.handle)}" placeholder="@yourhandle"></label>
     <label class="fld">Posting times (HH:MM, comma separated)<input id="sl" value="${esc((a.slots || []).join(', '))}"></label><label class="fld">Minutes after the YouTube upload<input id="dl" type="number" min="0" value="${a.delayMin || 0}"></label></div>
     <div class="row" style="margin-bottom:10px"><b style="font-size:13px">Takes:</b>${['short', 'teaser', 'long'].map((f) => `<label class="row" style="font-size:13px"><input type="checkbox" data-f="${f}" ${a.formats.includes(f) ? 'checked' : ''}> ${esc(CUT_LABEL[f])}</label>`).join('')}</div>
+    <label class="row" style="font-size:14px;margin-bottom:10px"><input type="checkbox" id="na" ${a.needsApproval ? 'checked' : ''}> Ask me by email (Gmail) before anything is posted here</label>
     <label class="fld">Hashtags for this account<input id="ht" value="${esc(a.hashtags || '')}" placeholder="#maps #history"></label>
     <label class="fld">Closing line in captions<input id="cta" value="${esc(a.cta || '')}" placeholder="Full video on YouTube."></label>
     <div class="g2"><label class="fld">How it posts<select id="md"><option value="share">Share to the app on my phone</option><option value="api" ${a.method === 'api' ? 'selected' : ''}>Meta Graph API (Instagram, Facebook Page)</option></select></label><label class="fld">Status<select id="st"><option value="active">Active</option><option value="paused" ${a.status === 'paused' ? 'selected' : ''}>Paused</option></select></label></div>
@@ -69,7 +70,7 @@ export async function editAccount(a, main, isNew = false, after = render) {
   if (!res) return;
   const q = (id) => res.querySelector('#' + id).value;
   const slots = q('sl').split(',').map((x) => x.trim()).filter((x) => /^\d{1,2}:\d{2}$/.test(x)).map((x) => x.padStart(5, '0'));
-  Object.assign(a, { platform: q('pf'), brandId: q('br'), name: q('nm') || `${byId('channels', q('br'))?.name} on ${PLATFORMS[q('pf')].label}`, handle: q('hd'), slots, delayMin: +q('dl') || 0, hashtags: q('ht'), cta: q('cta'), method: q('md'), status: q('st'), note: q('nt'), formats: [...res.querySelectorAll('[data-f]')].filter((x) => x.checked).map((x) => x.dataset.f) });
+  Object.assign(a, { platform: q('pf'), brandId: q('br'), name: q('nm') || `${byId('channels', q('br'))?.name} on ${PLATFORMS[q('pf')].label}`, handle: q('hd'), slots, delayMin: +q('dl') || 0, hashtags: q('ht'), cta: q('cta'), method: q('md'), status: q('st'), needsApproval: res.querySelector('#na').checked, note: q('nt'), formats: [...res.querySelectorAll('[data-f]')].filter((x) => x.checked).map((x) => x.dataset.f) });
   if (!a.formats.length) a.formats = ['short'];
   await save('accounts', a); after(main);
   if (a.method === 'api' && !metaSignedIn() && !a.igId && !a.pageId) toast('Link the Meta account when you are ready: Settings has the one-time Meta app steps.', 6000);

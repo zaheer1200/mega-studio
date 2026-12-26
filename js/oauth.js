@@ -20,6 +20,10 @@ export async function finishSignIn() {
       if (!me) { toast('That Google account has no YouTube channel. Sign in with the account that owns the channel.', 8000); return pending; }
       if (b) { b.ytChannelId = me.id; b.ytTitle = me.snippet.title; b.stats = { ...(b.stats || {}), subs: +me.statistics?.subscriberCount || 0, updated: new Date().toISOString() }; await save('channels', b); }
       toast(`${b?.name || 'Channel'} is linked to YouTube: ${me.snippet.title}`, 6000);
+    } else if (pending.kind === 'gmail') {
+      const { acceptGmailReturn } = await import('./gmail.js'); const t = await acceptGmailReturn(p);
+      const { saveSettings } = await import('./store.js'); await saveSettings();
+      toast(`Gmail connected${t.email ? ' (' + t.email + ')' : ''}. Approval emails can go out now.`, 6000);
     } else if (pending.kind === 'meta') {
       const { acceptMetaReturn } = await import('./meta.js');
       await acceptMetaReturn(p);
