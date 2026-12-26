@@ -329,3 +329,10 @@ label.row>input[type=checkbox],label.row>input[type=radio]{flex:none;margin-top:
 body.offline::after{content:'Offline: your work is saved, and posting waits until you are back online';position:fixed;left:50%;transform:translateX(-50%);top:8px;z-index:150;background:var(--bg3);border:1px solid var(--warn);color:var(--ink);font-size:12px;padding:5px 12px;border-radius:999px;pointer-events:none;max-width:92vw;text-align:center}
 .findbtn span{white-space:nowrap}
 .findbtn kbd{white-space:nowrap}
+
+.hbar{display:grid;grid-template-columns:minmax(90px,1.2fr) 2fr 40px;gap:8px;align-items:center;font-size:13px;margin:6px 0}
+.hbar>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar>i{display:block;height:8px;border-radius:4px;background:color-mix(in srgb,var(--acc) 25%,transparent);position:relative;overflow:hidden}
+.hbar>i::after{content:"";position:absolute;inset:0;width:var(--w);background:var(--acc);border-radius:4px}
+.hbar>b{text-align:right;font-weight:600}
+@media(max-width:700px){.g2.stack{grid-template-columns:1fr}}
