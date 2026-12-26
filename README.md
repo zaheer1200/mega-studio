@@ -94,6 +94,8 @@ Brands without a YouTube channel (like an Instagram page) are supported: untick 
 - **Use top idea**: on Home, every free posting time today has a button that turns the brand's best unused idea (priority first, then demand score) into a video planned for that time.
 - **Analytics notes**: Pull from YouTube now also shows where viewers are, how they find the videos (Shorts feed, search, suggested and more) and up to three plain notes for the next video.
 - **Comments**: Analytics > Comments lists the newest viewer comments on a YouTube brand's videos. Reply in the app, with an AI draft if a tool is connected; a reply posts only when you press Post reply.
+- **Plan the week**: Queue > Plan the week gives every free posting time in the next 7 days the brand's best unused idea, with its script template ready. Nothing is written, voiced or posted.
+- **Add brand**: pick a kind (business stories, maps, 3D comparisons, daily news recap or empty). The brand is saved only when you press Save, and starts with the matching idea pack.
 - **Look**: pick the accent colour in Settings.
 - **Find anything**: Ctrl+K or / on a computer, Find in the phone's More sheet.
 - **Editable posts after scheduling**: Queue > Other accounts. Edit the caption, time or file, approve, hold or cancel any post until it goes out.

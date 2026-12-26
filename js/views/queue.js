@@ -28,11 +28,12 @@ let tab = 'board', weekOff = 0;
 export async function render(main, arg) {
   if (['board', 'cal', 'up', 'posts', 'log'].includes(arg)) tab = arg;
   main.innerHTML = `<div class="view-head"><div><h1>Queue</h1><p class="dim">Plan, schedule and upload for every channel. Nothing goes to YouTube until you press Upload.</p></div><span class="sp"></span>
-    <button id="auto" class="pri">Autopilot: make today's videos</button><button id="nv">New video</button></div>
+    <button id="auto" class="pri">Autopilot: make today's videos</button><button id="week">Plan the week</button><button id="nv">New video</button></div>
     <div class="tabs" id="qt">${[['board', 'Board'], ['cal', 'Calendar'], ['up', 'Ready to upload'], ['posts', 'Other accounts'], ['log', 'Upload log']].map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="qb"></div>`;
   $$('#qt button').forEach((b) => (b.onclick = () => { tab = b.dataset.t; render(main); }));
   $('#nv').onclick = async () => { const v = newVideo({ stage: 'idea' }); await save('videos', v); go('writer', v.id); };
   $('#auto').onclick = () => autopilot(main);
+  $('#week').onclick = () => planWeek(main);
   const body = $('#qb');
   if (tab === 'board') board(body); if (tab === 'cal') calendar(body, main); if (tab === 'up') uploads(body, main); if (tab === 'posts') posts(body, main); if (tab === 'log') log(body);
 }
@@ -41,7 +42,7 @@ function vcard(v) {
   return `<div class="vcard" data-v="${v.id}" style="border-left:3px solid ${esc(ch?.color || '#666')}"><b>${esc(v.title || '(untitled)')}</b><div class="dim" style="font-size:12px">${esc(ch?.name || '')} · ${v.format === 'long' ? 'Long' : 'Short'}${v.publishAt ? ' · ' + parseLocalDT(v.publishAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : ''}${v.exportBlobId ? ' · file ready' : ''}</div></div>`;
 }
 function board(el) {
-  if (!S.videos.length) { el.innerHTML = `<div class="empty"><b>No videos yet</b><br>Press Autopilot to plan today's videos from your best ideas, or start one from <a href="#ideas">Ideas</a> or <a href="#trends">Trends</a>. On Home, Use top idea fills one posting time.</div>`; return; }
+  if (!S.videos.length) { el.innerHTML = `<div class="empty"><b>No videos yet</b><br>Press Plan the week to give every free posting time your best ideas, Autopilot to make today's videos, or start one from <a href="#ideas">Ideas</a> or <a href="#trends">Trends</a>. On Home, Use top idea fills one posting time.</div>`; return; }
   el.innerHTML = `<div class="kanban">${STAGES.map((s) => { const vs = S.videos.filter((v) => v.stage === s).sort((a, b) => (a.publishAt || '9').localeCompare(b.publishAt || '9')); return `<div class="col"><div class="row"><b>${STAGE_LABEL[s]}</b><span class="sp"></span><span class="pill">${vs.length}</span></div>${vs.map(vcard).join('')}</div>`; }).join('')}</div>`;
   el.onclick = (e) => { const c = e.target.closest('[data-v]'); if (c) go('writer', c.dataset.v); };
 }
@@ -155,6 +156,10 @@ function log(el) {
 }
 
 // ---------- autopilot ----------
+// The script shape for a brand: the daily recap for Dawn, the two-friends story for business brands' long videos.
+const tplKey = (ch, fmt) => (/dawn/i.test(ch.name) ? 'dawn' : fmt === 'long' && /business|compan|dollar|startup|founder/i.test(`${ch.name} ${ch.niche}`) ? 'story' : fmt);
+// Unused ideas for a brand and format, best first: priority, then demand score.
+const ideasLeft = (ch, fmt) => S.ideas.filter((i) => i.channelId === ch.id && !i.used && (i.format || 'short') === fmt).sort((a, b) => ((b.priority || 0) * 1000 + (b.demand?.score || 0)) - ((a.priority || 0) * 1000 + (a.demand?.score || 0)));
 async function autopilot(main) {
   const today = localDate(); const plan = [];
   for (const ch of S.channels.filter((c) => c.status !== 'paused')) for (const fmt of ['long', 'short']) {
@@ -163,7 +168,6 @@ async function autopilot(main) {
     for (let i = have; i < want; i++) plan.push({ ch, fmt });
   }
   if (!plan.length) return toast('Today is already planned for every channel');
-  const ideasLeft = (ch, fmt) => S.ideas.filter((i) => i.channelId === ch.id && !i.used && (i.format || 'short') === fmt);
   const body = `<p>For each channel, Autopilot takes the top idea from the idea bank, ${aiReady() ? 'drafts the script with your AI key' : 'starts the script from your template (you fill in the words)'}, ${aiReady() ? 'makes the voices, builds the video and exports it' : 'and puts it in a free slot'}. Uploading still waits for your press.</p>
     <table><tbody>${plan.map(({ ch, fmt }) => `<tr><td>${esc(ch.name)}</td><td>${fmt}</td><td>${ideasLeft(ch, fmt).length ? esc(ideasLeft(ch, fmt)[0].idea) : '<span class="dim">no idea in the bank: a blank video</span>'}</td></tr>`).join('')}</tbody></table>
     <p class="dim">Keep this app open while it works. Your own review of every script is still the step that makes a video original.</p>`;
@@ -179,17 +183,45 @@ async function autopilot(main) {
     say(`${ch.name} · ${fmt}: ${v.title || 'blank video'}${slot ? ' · slot ' + slot.toLocaleString() : ''}`);
     try {
       if (aiReady() && v.title) {
-        const r = await draftScript(v, ch, /dawn/i.test(ch.name) ? 'dawn' : fmt); v.scenes = (r.scenes || []).map((s) => ({ id: uid('s_'), vo: s.vo || '', screen: s.screen || '', visual: s.visual || 'text', country: s.country || '', country2: s.country2 || '', sfx: s.sfx || 'none' })); v.titles = r.titles || []; v.sources = r.sources; say('  script drafted');
+        const r = await draftScript(v, ch, tplKey(ch, fmt)); v.scenes = (r.scenes || []).map((s) => ({ id: uid('s_'), vo: s.vo || '', screen: s.screen || '', visual: s.visual || 'text', country: s.country || '', country2: s.country2 || '', sfx: s.sfx || 'none' })); v.titles = r.titles || []; v.sources = r.sources; say('  script drafted');
         await save('videos', v); await voiceFor(v.scenes, v); say('  voices made');
         const p = await buildProject(v, ch); await save('projects', p); v.projectId = p.id; say('  video built');
         const res = await exportVideo(p, { onProgress: (e) => ($('#ab', wrap).style.width = Math.round((k + e.p) / plan.length * 100) + '%') });
         const id = uid('x_'); await blobSet(id, res.blob); v.exportBlobId = id; v.exportMeta = { size: res.blob.size, ext: res.ext, container: res.container, vcodec: res.vcodec, acodec: res.acodec, w: res.w, h: res.h, dur: res.dur, at: Date.now() }; v.stage = 'thumbnail'; say(`  exported ${fmtBytes(res.blob.size)}`);
       } else {
-        const tpl = SCRIPT_TEMPLATES[/dawn/i.test(ch.name) ? 'dawn' : fmt === 'long' && /business|compan|brand|dollar|startup/i.test(`${ch.name} ${ch.niche}`) ? 'story' : fmt]; v.scenes = tpl.map(([n, d, vis]) => ({ id: uid('s_'), vo: '', placeholder: `${n}: ${d}`, visual: vis, sfx: 'none' })); say('  template ready for your words');
+        const tpl = SCRIPT_TEMPLATES[tplKey(ch, fmt)]; v.scenes = tpl.map(([n, d, vis]) => ({ id: uid('s_'), vo: '', placeholder: `${n}: ${d}`, visual: vis, sfx: 'none' })); say('  template ready for your words');
       }
     } catch (e) { say('  stopped: ' + e.message); }
     await save('videos', v); k++; $('#ab', wrap).style.width = Math.round(k / plan.length * 100) + '%';
   }
   say('Done. Review each video in the Writer, then upload from "Ready to upload".');
   const close = document.createElement('button'); close.className = 'pri'; close.textContent = 'Close'; close.onclick = () => { wrap.remove(); render(main); }; $('.modal', wrap).appendChild(close);
+}
+
+// Plan the week: every free posting time in the next 7 days gets the brand's best unused idea,
+// with the script template ready for your words. Nothing is written, voiced or posted.
+async function planWeek(main) {
+  const now = new Date(Date.now() + 20 * 60000); const plan = []; const usedIdeas = new Set();
+  for (const ch of S.channels.filter((c) => c.status !== 'paused')) {
+    const busy = taken(ch);
+    for (let d = 0; d < 7; d++) {
+      const day = new Date(); day.setDate(day.getDate() + d);
+      for (const fmt of ['long', 'short']) for (const slot of slotsOn(ch, day, fmt)) {
+        if (slot <= now || busy.has(slot.getTime())) continue;
+        const idea = ideasLeft(ch, fmt).find((i) => !usedIdeas.has(i.id)); if (!idea) continue;
+        usedIdeas.add(idea.id); plan.push({ ch, fmt, slot, idea });
+      }
+    }
+  }
+  if (!plan.length) return toast('Every free posting time this week is planned, or the idea bank is empty for it');
+  plan.sort((a, b) => a.slot - b.slot);
+  const body = `<p>Each free posting time in the next 7 days gets the best unused idea for that brand, with its script template ready for your words. Nothing is written, voiced, uploaded or posted.</p>
+    <div class="scroll" style="max-height:50vh"><table><tbody>${plan.map(({ ch, fmt, slot, idea }) => `<tr><td>${slot.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</td><td>${esc(ch.name)}</td><td>${fmt === 'long' ? 'Long' : 'Short'}</td><td>${esc(idea.idea)}</td></tr>`).join('')}</tbody></table></div>`;
+  if (!(await confirmBox(`Plan ${plan.length} video${plan.length > 1 ? 's' : ''} this week?`, body, 'Plan them'))) return;
+  for (const { ch, fmt, slot, idea } of plan) {
+    const v = newVideo({ channelId: ch.id, format: fmt, title: idea.idea, keyword: idea.keyword || '', angle: idea.angle || '', stage: 'script', publishAt: localDT(slot) });
+    v.scenes = SCRIPT_TEMPLATES[tplKey(ch, fmt)].map(([n, d, vis]) => ({ id: uid('s_'), vo: '', placeholder: `${n}: ${d}`, visual: vis, sfx: 'none' }));
+    idea.used = v.id; await save('ideas', idea); await save('videos', v);
+  }
+  toast(`${plan.length} videos planned. Open each one in the Writer to write it.`, 6000); tab = 'cal'; render(main);
 }
