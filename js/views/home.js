@@ -29,6 +29,10 @@ export async function render(main) {
   const checks = setupChecks(); const left = checks.filter((c) => !c.done);
   const week = new Date(now.getTime() + 7 * 864e5);
   const scheduled = S.videos.filter((v) => v.publishAt && parseLocalDT(v.publishAt) >= now && parseLocalDT(v.publishAt) <= week).length;
+  // This week's goal: each active brand's daily videos times 7, against videos ready, scheduled or published for this Monday to Sunday.
+  const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7)); const sun = new Date(mon); sun.setDate(sun.getDate() + 7);
+  const goal = S.channels.filter((c) => c.status !== 'paused').reduce((n, c) => n + ((+c.dailyLong || 0) + (+c.dailyShort || 0)) * 7, 0);
+  const made = S.videos.filter((v) => ['ready', 'scheduled', 'published'].includes(v.stage) && v.publishAt && parseLocalDT(v.publishAt) >= mon && parseLocalDT(v.publishAt) < sun).length;
   const posts = allPosts().filter(({ p }) => (p.at || '').startsWith(today));
   const due = dueNow(90);
   const connected = S.channels.filter((c) => c.yt !== false && c.ytChannelId).length + S.accounts.filter((a) => a.status !== 'paused' && a.method === 'api' && (a.igId || a.pageId)).length;
@@ -40,6 +44,7 @@ export async function render(main) {
   <div class="stats">
     <div class="stat"><span>In progress</span><b>${open.length}</b></div>
     <div class="stat"><span>Scheduled this week</span><b>${scheduled}</b></div>
+    ${goal ? `<button class="stat" data-go="queue" title="Videos ready, scheduled or published for this Monday to Sunday, against your brands' daily targets"><span>Week goal</span><b>${made} of ${goal}</b><i class="goalbar"><i style="width:${Math.min(100, Math.round(made / goal * 100))}%"></i></i></button>` : ''}
     <div class="stat"><span>Posts planned today</span><b>${posts.length}</b></div>
     <button class="stat" data-go="connect"><span>Accounts connected</span><b>${connected}</b></button>
   </div>
