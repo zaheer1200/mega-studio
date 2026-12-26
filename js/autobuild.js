@@ -10,7 +10,7 @@ import { words, spokenText } from './util.js';
 export function sceneSeconds(sc, format) {
   if (sc.voiceDur) return sc.voiceDur + 0.15;
   const wpm = format === 'long' ? S.settings.wpm : S.settings.shortWpm;
-  return Math.max(1.6, words(sc.vo) / wpm * 60 + 0.3);
+  return Math.max(1.6, words(spokenText(sc.vo)) / wpm * 60 + 0.3);
 }
 
 export async function buildProject(video, channel, { captions = video.format !== 'long', timer = /dawn/i.test(channel?.name || '') } = {}) {

@@ -1,7 +1,7 @@
 // Writer: script scenes with visual cues, templates, hooks, live checks against the house rules,
 // a score out of 100, voices for every scene, one-press "Build video", and the upload package
 // (titles, description with chapters, tags, thumbnail).
-import { $, $$, esc, uid, toast, modal, words, fmtTime, copyText, confirmBox, parseLocalDT, localDT } from '../util.js';
+import { $, $$, esc, uid, toast, modal, words, spokenText, fmtTime, copyText, confirmBox, parseLocalDT, localDT } from '../util.js';
 import { S, save, remove, byId, channelOf, newVideo, STAGES, STAGE_LABEL } from '../store.js';
 import { SCRIPT_TEMPLATES, templateFor, HOOKS, TITLE_PATTERNS, AI_WORDS, BANNED_OPENERS, DESCRIPTION_TEMPLATE, ROLES } from '../knowledge.js';
 import { aiReady, draftScript, draftPackage } from '../ai.js';
@@ -97,7 +97,7 @@ function draw(main, v) {
   <div class="tabs" id="wtabs"><button data-t="script" class="on">Script</button><button data-t="pack">Titles and description</button>${hasYouTube(channelOf(v)) ? '<button data-t="upload">Upload settings</button>' : ''}<button data-t="posts">Where it goes${(v.posts || []).length ? ` (${v.posts.length})` : ''}</button><button data-t="check">Checklists</button></div>
   <section id="t-script">
     <div class="row" style="margin-bottom:8px">
-      <span class="pill">${v.scenes.length} scenes · ${words(v.scenes.map((s) => s.vo).join(' '))} words · ${fmtTime(total)}</span>
+      <span class="pill">${v.scenes.length} scenes · ${words(v.scenes.map((s) => spokenText(s.vo)).join(' '))} words · ${fmtTime(total)}</span>
       <span class="pill" style="color:${sc >= 80 ? 'var(--ok)' : sc >= 60 ? 'var(--warn)' : 'var(--acc)'}">Script score ${sc}/100</span>
       <span class="sp"></span>
       <select id="tpl" style="width:auto"><option value="">Template…</option>${Object.keys(SCRIPT_TEMPLATES).map((k) => `<option value="${k}">${{ long: 'Long video (8 min)', short: 'Short (30-50 s)', dawn: 'Daily Dawn recap (60 s)', sleep: 'Sleep documentary', story: 'Business story, two friends (8 min)', compare: 'Size comparison (3D)' }[k] || k}</option>`).join('')}</select>
@@ -120,7 +120,7 @@ function sceneRow(s, i, v) {
   const secs = sceneSeconds(s, v.format);
   return `<div class="scene" data-i="${i}"><div class="n">${i + 1}</div>
     <div><textarea data-f="vo" rows="3" placeholder="What the voice says">${esc(s.vo)}</textarea>
-      <div class="row" style="margin-top:4px;font-size:12px"><span class="dim">${words(s.vo)} words · ${secs.toFixed(1)} s</span>${s.voiceBlobId ? '<span class="pill" style="color:var(--ok)">voice ready</span><button class="sm" data-a="playv">▶</button>' : ''}
+      <div class="row" style="margin-top:4px;font-size:12px"><span class="dim">${words(spokenText(s.vo))} words · ${secs.toFixed(1)} s</span>${s.voiceBlobId ? '<span class="pill" style="color:var(--ok)">voice ready</span><button class="sm" data-a="playv">▶</button>' : ''}
       <button class="sm" data-a="tts">${s.voiceBlobId ? 'Remake voice' : 'Make voice'}</button><button class="sm" data-a="rec">${isRecording() ? 'Stop' : 'Record'}</button><span class="sp"></span>
       <button class="sm ghost" data-a="up" title="Move up">↑</button><button class="sm ghost" data-a="down" title="Move down">↓</button><button class="sm ghost" data-a="del" title="Remove">×</button></div></div>
     <div><input data-f="screen" value="${esc(s.screen || '')}" placeholder="On-screen words" style="margin-bottom:4px">
