@@ -111,6 +111,10 @@ Brands without a YouTube channel (like an Instagram page) are supported: untick 
 - **Two-friends captions**: friend B's words light up in blue, friend A's in your caption colour.
 - **Make written videos**: Queue > Ready to upload makes every finished script into a file in one go: missing voices, the video, then the file. Nothing is uploaded until you press Upload.
 - **Week goal**: Home shows videos ready for this Monday to Sunday against your brands' daily targets.
+- **Two-friends look**: each friend shows (with a name tag the first time) while their own lines are spoken, their mouth moves, and they stand behind a subtle desk. Long two-friends videos get captions too, in each friend's colour.
+- **Draft thumbnails**: Make written videos and Autopilot add a draft thumbnail; business ones show the company, its money figure and friend A. Change it any time in Thumbnails.
+- **US posting times**: for a brand with a US audience, Brands shows when 2 PM in New York and Los Angeles falls in your time. New US brands start with US afternoon and evening times.
+- **Safety nets**: a video already on YouTube asks before a second upload, a post that went out can't be sent twice, and deleting a video returns its idea to the bank.
 - **Look**: pick the accent colour in Settings.
 - **Find anything**: Ctrl+K or / on a computer, Find in the phone's More sheet.
 - **Editable posts after scheduling**: Queue > Other accounts. Edit the caption, time or file, approve, hold or cancel any post until it goes out.
