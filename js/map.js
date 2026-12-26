@@ -63,6 +63,14 @@ function ensureTopo() {
   if (window.topojson) return Promise.resolve();
   return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js'; sc.onload = res; sc.onerror = () => rej(new Error('Map library could not load')); document.head.appendChild(sc); });
 }
+// Satellite look: NASA Blue Marble (public domain), reprojected to Web Mercator by the build script.
+const SAT = { lo: null, hi: null };
+function satImage(hi) {
+  const k = hi ? 'hi' : 'lo';
+  if (!SAT[k]) { const im = new Image(); im.decoding = 'async'; im.src = (M.base || '') + (hi ? 'data/earth-satellite-mercator.jpg' : 'data/earth-satellite-mercator-2k.jpg'); SAT[k] = im; }
+  const im = SAT[k]; return im.complete && im.naturalWidth ? im : (k === 'hi' ? satImage(false) : null);
+}
+export async function ensureSatellite() { for (const hi of [false, true]) { satImage(hi); const im = SAT[hi ? 'hi' : 'lo']; if (!im.complete) await new Promise((r) => { im.onload = im.onerror = r; }); } }
 let loading;
 export function loadMap(base = '') {
   if (loading) return loading;
@@ -157,7 +165,9 @@ function routePoints(r) {
 export const MAP_STYLES = {
   night: { ocean: '#0b1220', land: '#24324a', border: '#4b5f80', coast: '#5f7799', label: '#ffffff', hl: '#ffcc00' },
   paper: { ocean: '#cfe3ec', land: '#f2ead8', border: '#a89f8b', coast: '#8b8475', label: '#1b1b1b', hl: '#d7263d' },
-  satellite: { ocean: '#062a3c', land: '#2c4a2a', border: '#8aa07a', coast: '#9fb7a0', label: '#ffffff', hl: '#ff5a36' },
+  satellite: { ocean: '#0a2a4a', land: 'transparent', border: 'rgba(255,255,255,.55)', coast: 'rgba(255,255,255,.35)', label: '#ffffff', hl: '#ffcc00', image: true },
+  'satellite dark': { ocean: '#0a2a4a', land: 'transparent', border: 'rgba(255,255,255,.45)', coast: 'rgba(255,255,255,.25)', label: '#ffffff', hl: '#ffcc00', image: true, shade: 0.45 },
+  forest: { ocean: '#062a3c', land: '#2c4a2a', border: '#8aa07a', coast: '#9fb7a0', label: '#ffffff', hl: '#ff5a36' },
   mono: { ocean: '#111111', land: '#333333', border: '#666666', coast: '#888888', label: '#ffffff', hl: '#e8251a' },
   ice: { ocean: '#e9f1f7', land: '#ffffff', border: '#9fb3c8', coast: '#7c93ab', label: '#0d1b2a', hl: '#1f6feb' },
 };
@@ -186,7 +196,12 @@ export function drawMap(ctx, W, H, cam, spec, lt) {
   const dimOthers = spec.dim && hl.length;
   for (const k of wraps) {
     ctx.save(); ctx.translate(k, 0);
-    ctx.fillStyle = dimOthers ? shade(st.land, -0.35) : st.land; ctx.fill(hi ? M.land50 : M.land110);
+    if (st.image) {
+      const im = satImage(S > W * 1.6); const y0 = merc(0, 85.05)[1], y1 = merc(0, -85.05)[1];
+      if (im) { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(im, 0, y0, 1, y1 - y0); }
+      const dk = (st.shade || 0) + (dimOthers ? 0.35 : 0);
+      if (dk) { ctx.fillStyle = `rgba(0,10,25,${dk})`; ctx.fillRect(0, y0, 1, y1 - y0); }
+    } else { ctx.fillStyle = dimOthers ? shade(st.land, -0.35) : st.land; ctx.fill(hi ? M.land50 : M.land110); }
     ctx.restore();
   }
   // highlights
@@ -207,7 +222,7 @@ export function drawMap(ctx, W, H, cam, spec, lt) {
         const r = Math.max(bw / 4, bh / 3); ctx.drawImage(im, (x0 + x1) / 2 - r * 2, (y0 + y1) / 2 - r * 1.5, r * 4, r * 3);
       }
       ctx.restore();
-    } else { ctx.globalAlpha = pe; ctx.fillStyle = color; ctx.fill(path); }
+    } else { ctx.globalAlpha = pe * (st.image ? 0.72 : 1); ctx.fillStyle = color; ctx.fill(path); }
     ctx.globalAlpha = 1;
     // white flash right after the reveal
     const fl = lt - (h.at ?? 0);

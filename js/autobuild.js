@@ -28,7 +28,7 @@ export async function buildProject(video, channel, { captions = video.format !==
   const mapScenes = video.scenes.map((sc, i) => ({ sc, i })).filter(({ sc }) => sc.country && findCountry(sc.country));
   if (mapScenes.length) {
     const first = mapScenes[0].i; const start = times[first].t0;
-    const mapClip = newClip('map', p, { start, dur: total - start, name: 'Map', map: { style: paper ? 'paper' : 'night', hl: [], routes: [], pins: [], labels: [], dim: false } });
+    const mapClip = newClip('map', p, { start, dur: total - start, name: 'Map', map: { style: paper ? 'paper' : 'satellite', hl: [], routes: [], pins: [], labels: [], dim: false } });
     const kf = { lon: [], lat: [], zoom: [] }; let prev = null;
     for (const { sc, i } of mapScenes) {
       const lt = times[i].t0 - start; const list = [sc.country, sc.country2].filter(Boolean);

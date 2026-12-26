@@ -11,6 +11,8 @@ import { buildProject } from '../autobuild.js';
 import { aiReady, draftScript } from '../ai.js';
 import { SCRIPT_TEMPLATES } from '../knowledge.js';
 import { go } from '../app.js';
+import { PLATFORMS, allPosts, planPosts } from '../platforms.js';
+import { postNow, markPosted } from '../publish.js';
 
 export function slotsOn(ch, day, format) { return (ch.slots?.[format === 'long' ? 'long' : 'short'] || []).map((hm) => { const [h, m] = hm.split(':').map(Number); const d = new Date(day); d.setHours(h, m, 0, 0); return d; }); }
 const taken = (ch) => new Set(S.videos.filter((v) => v.channelId === ch.id && v.publishAt).map((v) => parseLocalDT(v.publishAt).getTime()));
@@ -24,12 +26,12 @@ let tab = 'board', weekOff = 0;
 export async function render(main) {
   main.innerHTML = `<div class="view-head"><div><h1>Queue</h1><p class="dim">Plan, schedule and upload for every channel. Nothing goes to YouTube until you press Upload.</p></div><span class="sp"></span>
     <button id="auto" class="pri">Autopilot: make today's videos</button><button id="nv">New video</button></div>
-    <div class="tabs" id="qt">${[['board', 'Board'], ['cal', 'Calendar'], ['up', 'Ready to upload'], ['log', 'Upload log']].map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="qb"></div>`;
+    <div class="tabs" id="qt">${[['board', 'Board'], ['cal', 'Calendar'], ['up', 'Ready to upload'], ['posts', 'Other accounts'], ['log', 'Upload log']].map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="qb"></div>`;
   $$('#qt button').forEach((b) => (b.onclick = () => { tab = b.dataset.t; render(main); }));
   $('#nv').onclick = async () => { const v = newVideo({ stage: 'idea' }); await save('videos', v); go('writer', v.id); };
   $('#auto').onclick = () => autopilot(main);
   const body = $('#qb');
-  if (tab === 'board') board(body); if (tab === 'cal') calendar(body, main); if (tab === 'up') uploads(body, main); if (tab === 'log') log(body);
+  if (tab === 'board') board(body); if (tab === 'cal') calendar(body, main); if (tab === 'up') uploads(body, main); if (tab === 'posts') posts(body, main); if (tab === 'log') log(body);
 }
 function vcard(v) {
   const ch = channelOf(v);
@@ -51,6 +53,7 @@ function calendar(el, main) {
       items.push({ s, html: v ? `<div class="slot" data-v="${v.id}" style="border-left-color:${esc(ch.color)}"><b>${s.toTimeString().slice(0, 5)}</b> ${esc(v.title || '(untitled)')}<div class="dim">${esc(ch.name)} · ${STAGE_LABEL[v.stage]}</div></div>` : `<div class="slot free" data-free="${ch.id}|${fmt}|${localDT(s)}" style="border-left-color:${esc(ch.color)}"><b>${s.toTimeString().slice(0, 5)}</b> Free ${fmt} slot<div class="dim">${esc(ch.name)}</div></div>` });
     }
     for (const v of S.videos.filter((x) => x.publishAt && x.publishAt.startsWith(ds))) if (!items.some((i) => i.html.includes(v.id))) items.push({ s: parseLocalDT(v.publishAt), html: `<div class="slot" data-v="${v.id}"><b>${v.publishAt.slice(11)}</b> ${esc(v.title || '(untitled)')}<div class="dim">off-slot</div></div>` });
+    for (const { v, p, acc } of allPosts().filter((x) => (x.p.at || '').startsWith(ds))) { const P = PLATFORMS[acc?.platform] || PLATFORMS.other; items.push({ s: parseLocalDT(p.at), html: `<div class="slot" data-v="${v.id}" style="border-left-color:${P.color}"><b>${p.at.slice(11)}</b> ${esc(P.label)}: ${esc(v.title || '(untitled)')}<div class="dim">${esc(acc?.name || '')} · ${esc(p.status)}</div></div>` }); }
     items.sort((a, b) => a.s - b.s);
     return `<div class="day ${ds === today ? 'today' : ''}"><b>${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</b>${items.map((i) => i.html).join('')}</div>`;
   }).join('')}</div><p class="dim">Tap a free slot to put a video there. Slots come from each channel's settings.</p>`;
@@ -102,6 +105,7 @@ export async function uploadOne(v, batch = false) {
     const meta = { title: v.title, description: v.description, tags: String(v.tags || '').split(',').map((t) => t.trim()).filter(Boolean), categoryId: v.categoryId || '27', privacy: v.privacy, publishAt: v.publishAt ? parseLocalDT(v.publishAt) : null, madeForKids: v.madeForKids, synthetic: v.synthetic, lang: v.lang || 'en' };
     const res = await uploadVideo(token, blob, meta, (p) => { $('#ub', wrap).style.width = Math.round(p * 100) + '%'; $('#us', wrap).textContent = `${Math.round(p * 100)}% of ${fmtBytes(blob.size)}`; });
     v.ytId = res.id; v.ytStatus = res.status?.privacyStatus; v.stage = v.publishAt ? 'scheduled' : 'published'; v.uploadedAt = Date.now();
+    if (!(v.posts || []).length) v.posts = planPosts(v); // other accounts follow the brand's routes
     const notes = [];
     if (v.thumbBlobId) { try { await setThumbnail(token, res.id, await blobGet(v.thumbBlobId)); notes.push('thumbnail set'); } catch (e) { notes.push('thumbnail not set (' + e.message + ')'); } }
     if (ch.playlistId) { try { await addToPlaylist(token, ch.playlistId, res.id); notes.push('added to playlist'); } catch (e) { notes.push('playlist: ' + e.message); } }
@@ -113,6 +117,17 @@ export async function uploadOne(v, batch = false) {
     return true;
   } catch (e) { toast('Upload failed: ' + e.message, 8000); return false; }
   finally { wrap.remove(); }
+}
+function posts(el, main) {
+  const rows = allPosts(); const now = Date.now();
+  const unplanned = S.videos.filter((v) => (v.exportBlobId || v.stage === 'scheduled' || v.stage === 'published') && !(v.posts || []).length);
+  el.innerHTML = `<div class="row" style="margin-bottom:10px"><span class="dim">Instagram, Facebook, TikTok and the rest, from each brand's routes (Accounts).</span><span class="sp"></span>${unplanned.length ? `<button class="pri" id="planAll">Plan posts for ${unplanned.length} video${unplanned.length > 1 ? 's' : ''}</button>` : ''}</div>
+  ${rows.length ? `<div class="scroll"><table><thead><tr><th>When</th><th>Account</th><th>Video</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(({ v, p, acc }, i) => { const P = PLATFORMS[acc?.platform] || PLATFORMS.other; const due = p.status === 'planned' && p.at && parseLocalDT(p.at).getTime() <= now + 30 * 60000; return `<tr style="${due ? 'background:rgba(255,59,48,.08)' : ''}"><td>${p.at ? parseLocalDT(p.at).toLocaleString([], { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '<span class="dim">no time</span>'}${due ? '<div style="color:var(--acc);font-size:12px">due now</div>' : ''}</td><td><span class="dot" style="background:${P.color}"></span> ${esc(acc?.name || 'Removed')}</td><td><a href="#writer-${v.id}">${esc(v.title || '(untitled)')}</a><div class="dim" style="font-size:12px">${p.cut === 'teaser' ? 'vertical teaser' : 'main video'}</div></td><td>${esc(p.status)}</td><td class="row" style="flex-wrap:nowrap">${['planned', 'shared'].includes(p.status) ? `<button class="sm pri" data-pp="${i}">${p.status === 'shared' ? 'Share again' : 'Post'}</button>` : ''}${p.status === 'shared' ? `<button class="sm" data-pd="${i}">Mark posted</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No posts planned for other accounts yet. Add accounts in Accounts, then press "Make the plan" on a video (Writer, Where it goes).</div>'}`;
+  el.onclick = async (e) => {
+    if (e.target.id === 'planAll') { for (const v of unplanned) { v.posts = planPosts(v); await save('videos', v); } render(main); return; }
+    const d = e.target.dataset; const r = rows[+(d.pp ?? d.pd)]; if (!r) return;
+    if (d.pp != null) await postNow(r.v, r.p); if (d.pd != null) await markPosted(r.v, r.p); render(main);
+  };
 }
 function log(el) {
   const rows = [...S.uploads].sort((a, b) => b.at - a.at);

@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { uid } from './util.js';
 
-export const S = { channels: [], videos: [], ideas: [], projects: [], uploads: [], settings: {} };
+export const S = { channels: [], videos: [], ideas: [], projects: [], uploads: [], accounts: [], settings: {} };
 const listeners = new Set();
 export const onChange = (fn) => (listeners.add(fn), () => listeners.delete(fn));
 export const emit = (what) => listeners.forEach((f) => f(what));
@@ -11,17 +11,19 @@ export const DEFAULT_SETTINGS = {
   apiKey: '', oauthClientId: '', region: 'US', tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
   wpm: 145, shortWpm: 165,
   ai: { provider: 'none', key: '', model: '', base: '' },
+  metaAppId: '',
   voice: { engine: 'kokoro', kokoroVoice: 'am_michael', speed: 1, dtype: 'q8' },
   loudness: -14, peak: -1.5, noMusic: true,
   uploadsToday: { date: '', n: 0 },
 };
 
 export async function load() {
-  for (const s of ['channels', 'videos', 'ideas', 'projects', 'uploads']) S[s] = await db.all(s);
+  for (const s of ['channels', 'videos', 'ideas', 'projects', 'uploads', 'accounts']) S[s] = await db.all(s);
   S.settings = Object.assign({}, DEFAULT_SETTINGS, (await db.kvGet('settings')) || {});
   S.settings.ai = Object.assign({}, DEFAULT_SETTINGS.ai, S.settings.ai);
   S.settings.voice = Object.assign({}, DEFAULT_SETTINGS.voice, S.settings.voice);
   if (!S.channels.length) await seed();
+  if (!S.settings.accountsSeeded) { await seedAccounts(); S.settings.accountsSeeded = true; await saveSettings(); }
 }
 export async function saveSettings() { await db.kvSet('settings', S.settings); emit('settings'); }
 export async function save(store, obj) {
@@ -70,4 +72,24 @@ async function seed() {
     ['The tiny country that owns a slice of another', 'enclave exclave map', 'pins and zoom', 'short'],
   ];
   for (const [idea, keyword, angle, format] of ideas) await save('ideas', { id: uid('i_'), channelId: map.id, idea, keyword, angle, format, source: 'Starter ideas', created: Date.now() });
+}
+
+// ---------- social accounts (Instagram, Facebook, TikTok and others) ----------
+// A channel above is a brand/project with its own YouTube channel. Accounts are the other places
+// the same brand posts to. Routes say which video (and which cut) goes to which account, and when.
+export function newAccount(p = {}) {
+  return Object.assign({ id: uid('ac_'), platform: 'instagram', name: '', handle: '', brandId: S.channels[0]?.id, formats: ['short'], slots: ['19:00'], daily: 1, delayMin: 0, method: 'share', hashtags: '', status: 'active', note: '' }, p);
+}
+export function routesOf(brand) { return brand?.routes || []; }
+async function seedAccounts() {
+  if (S.accounts.length) return;
+  const dawn = S.channels.find((c) => /dawn/i.test(c.name));
+  const map = S.channels.find((c) => /mapinfo/i.test(c.name));
+  const list = [];
+  if (dawn) list.push(newAccount({ platform: 'instagram', name: 'Dawn Brief on Instagram', handle: 'zaheer.dawnbrief', brandId: dawn.id, formats: ['short'], slots: ['20:00'], hashtags: '#css #pms #dawn #currentaffairs #ppsc', note: 'Daily 60-second recap Reel' }),
+    newAccount({ platform: 'whatsapp', name: 'English with Zaheer (WhatsApp channel)', handle: 'English with Zaheer', brandId: dawn.id, formats: ['short'], slots: ['20:15'], note: 'Share the Reel with the day\'s summary' }));
+  if (map) list.push(newAccount({ platform: 'instagram', name: 'MapInfo Insights on Instagram', handle: '', brandId: map.id, formats: ['short', 'teaser'], slots: ['19:00'], hashtags: '#maps #history #geography' }),
+    newAccount({ platform: 'facebook', name: 'MapInfo Insights Facebook Page', handle: '', brandId: map.id, formats: ['short', 'teaser'], slots: ['19:30'], hashtags: '#maps #history' }),
+    newAccount({ platform: 'tiktok', name: 'MapInfo Insights on TikTok', handle: '', brandId: map.id, formats: ['short', 'teaser'], slots: ['21:00'], hashtags: '#maps #history #geography #fyp' }));
+  for (const a of list) await save('accounts', a);
 }

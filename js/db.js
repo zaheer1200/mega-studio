@@ -1,6 +1,6 @@
 // Everything is stored on this device in IndexedDB: records (channels, videos, ideas,
 // projects, settings) and media blobs (clips, voice, exports). No server.
-const DB_NAME = 'mega-studio', VER = 1;
+const DB_NAME = 'mega-studio', VER = 2;
 let dbp;
 function open() {
   if (dbp) return dbp;
@@ -8,7 +8,7 @@ function open() {
     const r = indexedDB.open(DB_NAME, VER);
     r.onupgradeneeded = () => {
       const d = r.result;
-      for (const s of ['channels', 'videos', 'ideas', 'projects', 'uploads']) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: 'id' });
+      for (const s of ['channels', 'videos', 'ideas', 'projects', 'uploads', 'accounts']) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: 'id' });
       if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
       if (!d.objectStoreNames.contains('blobs')) d.createObjectStore('blobs');
     };
@@ -39,7 +39,7 @@ export const blobKeys = () => tx('blobs', 'readonly', (s) => s.getAllKeys());
 
 export async function exportAll(withMedia = false) {
   const out = { app: 'mega-studio', version: 1, at: new Date().toISOString() };
-  for (const s of ['channels', 'videos', 'ideas', 'projects', 'uploads']) out[s] = await all(s);
+  for (const s of ['channels', 'videos', 'ideas', 'projects', 'uploads', 'accounts']) out[s] = await all(s);
   out.settings = await kvGet('settings');
   if (withMedia) {
     out.blobs = {};
@@ -51,7 +51,7 @@ export async function exportAll(withMedia = false) {
   return out;
 }
 export async function importAll(data) {
-  for (const s of ['channels', 'videos', 'ideas', 'projects', 'uploads']) for (const o of data[s] || []) await put(s, o);
+  for (const s of ['channels', 'videos', 'ideas', 'projects', 'uploads', 'accounts']) for (const o of data[s] || []) await put(s, o);
   if (data.settings) await kvSet('settings', data.settings);
   for (const [k, v] of Object.entries(data.blobs || {})) await blobSet(k, b64ToBlob(v.data, v.type));
 }

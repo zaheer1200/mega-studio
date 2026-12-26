@@ -17,11 +17,11 @@ const ICON = {
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/>',
 };
 export const ROUTES = [
-  ['home', 'Home'], ['channels', 'Channels'], ['research', 'Research'], ['ideas', 'Ideas'], ['writer', 'Writer'],
+  ['home', 'Home'], ['channels', 'Accounts'], ['research', 'Research'], ['ideas', 'Ideas'], ['writer', 'Writer'],
   ['studio', 'Studio'], ['thumbs', 'Thumbnails'], ['queue', 'Queue'], ['analytics', 'Analytics'], ['guide', 'Guide'], ['settings', 'Settings'],
 ];
 const views = {
-  home: () => import('./views/home.js'), channels: () => import('./views/channels.js'), research: () => import('./views/research.js'),
+  home: () => import('./views/home.js'), channels: () => import('./views/accounts.js'), research: () => import('./views/research.js'),
   ideas: () => import('./views/ideas.js'), writer: () => import('./views/writer.js'), studio: () => import('./views/studio.js'),
   thumbs: () => import('./views/thumbs.js'), queue: () => import('./views/queue.js'), analytics: () => import('./views/analytics.js'),
   guide: () => import('./views/guide.js'), settings: () => import('./views/settings.js'),

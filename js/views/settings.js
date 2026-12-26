@@ -30,6 +30,15 @@ export async function render(main) {
     <div class="g2"><label class="fld">Loudness target (LUFS)<input id="loud" type="number" value="${s.loudness}"></label><label class="fld">Peak ceiling (dB)<input id="peak" type="number" step="0.1" value="${s.peak}"></label></div>
     <div class="g2"><label class="fld">Words a minute, long<input id="wpm" type="number" value="${s.wpm}"></label><label class="fld">Words a minute, Shorts<input id="swpm" type="number" value="${s.shortWpm}"></label></div>
     <p class="dim" style="font-size:13px">No music is ever added: voice and sound effects only.</p></div>
+  <div class="card"><h2 style="margin-top:0">Instagram and Facebook (Meta)</h2>
+    <label class="fld">Meta app ID<input id="metaAppId" value="${esc(s.metaAppId || '')}" autocomplete="off" placeholder="15-16 digit number"></label>
+    <details><summary>How to set it up, free (once)</summary><ol style="font-size:14px">
+      <li>In the Instagram app, switch the account to a professional account (Creator or Business) and link it to a Facebook Page you manage.</li>
+      <li>Open developers.facebook.com, register as a developer, Create app → type Business. Add the products <b>Facebook Login for Business</b> and <b>Instagram</b>.</li>
+      <li>In the app's settings, add this address to App Domains and to the allowed JavaScript SDK domains: <code>${esc(location.origin)}</code>.</li>
+      <li>Paste the App ID above. In Accounts, edit an Instagram or Facebook account, choose "Meta Graph API" and press "Sign in with Facebook and pick".</li></ol>
+      <p class="dim">While the Meta app is in development mode it posts only to accounts of people who have a role on the app, which includes you. Instagram's API has no scheduled publishing, so Instagram posts go out when you press Post at the planned time; Facebook Page Reels can be scheduled. Instagram needs MP4 (H.264 + AAC) files.</p></details>
+    <h3>TikTok and the others</h3><p class="dim" style="font-size:14px">TikTok's posting API keeps posts private until TikTok audits the app and needs a server for its secret, so the app sends the video to the TikTok app on your phone with the caption copied. Threads, X, WhatsApp and LinkedIn work the same way.</p></div>
   <div class="card"><h2 style="margin-top:0">Optional AI writing key</h2>
     <p class="dim" style="font-size:14px">Off by default. The templates, hooks, checks and scoring work without it. With a free key from Google AI Studio (Gemini) or an OpenAI-compatible service (for example Groq's free tier), the Writer and Autopilot can draft scripts, titles and descriptions.</p>
     <label class="fld">Service<select id="aip"><option value="none">None</option><option value="gemini" ${s.ai.provider === 'gemini' ? 'selected' : ''}>Google Gemini (AI Studio key)</option><option value="openai" ${s.ai.provider === 'openai' ? 'selected' : ''}>OpenAI-compatible</option></select></label>
@@ -46,6 +55,7 @@ export async function render(main) {
   <h2>Run it on your own web address (free)</h2><div class="card"><ol><li>Download the app's zip and unzip it.</li><li>On github.com, create a new public repository (for example <code>mega-studio</code>) and upload all the unzipped files (Add file → Upload files).</li><li>Settings → Pages → Source: Deploy from a branch → <code>main</code>, folder <code>/</code>. Save.</li><li>After a minute your app is at <code>https://YOUR-NAME.github.io/mega-studio/</code>. Open it in Chrome on your phone and install it.</li><li>Add that address to your OAuth client's "Authorized JavaScript origins".</li></ol><p class="dim">Cloudflare Pages or Netlify (drag the folder in) work the same way. The app has no server: your videos, keys and scripts stay on your device.</p></div>
   <h2>Licences</h2><p class="dim" style="font-size:13px">Mediabunny (MPL-2.0), topojson-client (ISC), world-atlas / Natural Earth borders (public domain), flag-icons (MIT), kokoro-js (Apache 2.0) and the Kokoro-82M voice (Apache 2.0), fonts Inter, Oswald, Bebas Neue, Anton, Montserrat, Noto Nastaliq Urdu (SIL Open Font License). Sound effects are generated in code by this app.</p>`;
   const set = async (fn) => { fn(); await saveSettings(); toast('Saved'); };
+  $('#metaAppId').onchange = (e) => set(() => (s.metaAppId = e.target.value.trim()));
   for (const id of ['apiKey', 'oauthClientId', 'region']) $('#' + id).onchange = (e) => set(() => (s[id] = id === 'region' ? e.target.value.toUpperCase() : e.target.value.trim()));
   $('#kv').onchange = (e) => set(() => (s.voice.kokoroVoice = e.target.value)); $('#vs').onchange = (e) => set(() => (s.voice.speed = +e.target.value));
   $('#loud').onchange = (e) => set(() => (s.loudness = +e.target.value)); $('#peak').onchange = (e) => set(() => (s.peak = +e.target.value));

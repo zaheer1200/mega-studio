@@ -33,6 +33,7 @@ export async function render(main, arg) {
         <option value="adjust">Adjustment layer (look)</option><option value="sfx">Sound effect</option><option value="record">Record my voice</option><option value="tts">Neural voice from text</option></select>
       <span class="sp"></span>
       <label class="row dim" style="font-size:13px;gap:4px"><input type="checkbox" id="safe" checked> Safe zones</label>
+      ${proj.w > proj.h && proj.kind !== 'thumb' ? '<button class="sm" id="vcut" title="Make a 9:16 teaser for Reels, TikTok and Shorts">Vertical cut</button>' : ''}${proj.cutOf ? '<span class="pill">Teaser</span>' : ''}
       ${proj.kind === 'thumb' ? '<button class="pri sm" id="still">Save thumbnail</button>' : '<button class="sm" id="stillB">Save frame</button><button class="pri sm" id="exp">Export video</button>'}
     </div>
     <div class="st-view"><canvas id="cv"></canvas></div>
@@ -128,6 +129,10 @@ function bindTop() {
   $('#exp') && ($('#exp').onclick = exportDialog);
   $('#stillB') && ($('#stillB').onclick = async () => { const b = await exportStill(proj(), st.t, { maxBytes: 2e6 }); download(b, `${slug(proj().name)}-frame.jpg`); });
   $('#still') && ($('#still').onclick = saveThumb);
+  $('#vcut') && ($('#vcut').onclick = async () => {
+    const r = await modal({ title: 'Vertical cut', body: '<p class="dim">Makes a 9:16 project from part of this video, for Reels, TikTok and Shorts. Text and graphics are re-laid for the tall frame; maps and media fill it.</p><div class="g2"><label class="fld">From (seconds)<input id="vf" type="number" value="0" min="0"></label><label class="fld">To (seconds)<input id="vt" type="number" value="45" min="1"></label></div>', actions: [{ label: 'Cancel', value: null }, { label: 'Make it', primary: true, value: (w) => [+$('#vf', w).value, +$('#vt', w).value] }] });
+    if (!r || !(r[1] > r[0])) return; const p2 = await verticalCut(proj(), r[0], Math.min(r[1], projectDuration(proj())), byId('videos', proj().videoId)); go('studio', p2.id);
+  });
   $('#pb').onclick = play; $('#home').onclick = () => seek(0);
   $('#fb').onclick = () => seek(st.t - 1 / fps()); $('#ff').onclick = () => seek(st.t + 1 / fps());
   $('#split').onclick = split; $('#dup').onclick = duplicate; $('#del').onclick = delSel;
@@ -501,9 +506,11 @@ async function exportDialog() {
     bar.close();
     const id = uid('x_'); await blobSet(id, res.blob);
     const video = p.videoId && byId('videos', p.videoId);
+    const teaserOf = p.cutOf && byId('videos', p.cutOf);
+    if (teaserOf && opt.part === 'all') { teaserOf.teaserBlobId = id; teaserOf.teaserMeta = { size: res.blob.size, ext: res.ext, container: res.container, vcodec: res.vcodec, acodec: res.acodec, w: res.w, h: res.h, dur: res.dur, at: Date.now() }; await save('videos', teaserOf); }
     if (video && opt.part === 'all') { video.exportBlobId = id; video.exportMeta = { size: res.blob.size, ext: res.ext, container: res.container, vcodec: res.vcodec, acodec: res.acodec, w: res.w, h: res.h, dur: res.dur, at: Date.now() }; if (['idea', 'script', 'voice', 'edit'].includes(video.stage)) video.stage = 'thumbnail'; await save('videos', video); }
     const url = URL.createObjectURL(res.blob);
-    await modal({ title: 'Video ready', wide: true, body: `<video src="${url}" controls style="width:100%;max-height:60vh;background:#000;border-radius:8px"></video><p class="dim">${res.w}×${res.h} · ${res.container.toUpperCase()} (${res.vcodec} + ${res.acodec}) · ${fmtBytes(res.blob.size)}${video ? ' · saved to the video in your Queue' : ''}</p>`,
+    await modal({ title: 'Video ready', wide: true, body: `<video src="${url}" controls style="width:100%;max-height:60vh;background:#000;border-radius:8px"></video><p class="dim">${res.w}×${res.h} · ${res.container.toUpperCase()} (${res.vcodec} + ${res.acodec}) · ${fmtBytes(res.blob.size)}${video ? ' · saved to the video in your Queue' : teaserOf ? ' · saved as the teaser of ' + esc(teaserOf.title) : ''}</p>`,
       actions: [{ label: 'Close', value: null }, { label: 'Save file', primary: true, value: () => download(res.blob, slug(p.name) + res.ext) }] });
   } catch (e) { bar.close(); if (e.message !== 'Export stopped') toast('Export failed: ' + e.message, 7000); console.error(e); }
 }
@@ -514,3 +521,25 @@ async function saveThumb() {
   download(b, slug(p.name) + '-thumbnail.jpg'); toast(`Thumbnail saved (${fmtBytes(b.size)})${v ? ' and attached to the video' : ''}`);
 }
 export { importFile };
+
+// 16:9 -> 9:16 cut of a time range, re-laid for the tall frame.
+export async function verticalCut(src, from, to, video) {
+  const p = newProject({ format: 'short', name: (src.name || 'Video') + ' (vertical teaser)', channelId: src.channelId });
+  p.cutOf = video?.id || src.videoId || null; p.cutKind = 'teaser'; p.fps = src.fps;
+  const kx = p.w / src.w, ky = p.h / src.h;
+  p.tracks = src.tracks.map((tr) => ({ ...structuredClone(tr), id: uid('t_'), clips: tr.clips.filter((c) => c.start < to && c.start + c.dur > from).map((c0) => {
+    const c = structuredClone(c0); c.id = uid('c_');
+    const cut = Math.max(0, from - c.start);
+    if (cut) { c.in = (c.in || 0) + cut * (c.rate || 1); for (const k in c.kf || {}) { const v = propAt(c0, k, cut); c.kf[k] = c.kf[k].map((x) => ({ ...x, t: x.t - cut })).filter((x) => x.t > 0); c.kf[k].unshift({ t: 0, v }); } if (c.map) { c.map.hl = c.map.hl.map((h) => ({ ...h, at: (h.at ?? 0) - cut })); c.map.routes = (c.map.routes || []).map((r) => ({ ...r, at: (r.at ?? 0) - cut })); c.map.pins = (c.map.pins || []).map((r) => ({ ...r, at: (r.at ?? 0) - cut })); } }
+    c.start = Math.max(0, c.start - from); c.dur = Math.min(c0.start + c0.dur, to) - Math.max(c0.start, from);
+    const relay = (k, f) => { if (c.props?.[k] != null) c.props[k] = f(c.props[k]); for (const x of c.kf?.[k] || []) x.v = f(x.v); };
+    if (isVisual(c) && !['solid', 'map', 'captions', 'adjust'].includes(c.type)) { relay('x', (x) => p.w / 2 + (x - src.w / 2) * kx); relay('y', (y) => p.h / 2 + (y - src.h / 2) * Math.min(ky, 1.25)); }
+    if (['solid', 'map', 'captions', 'adjust'].includes(c.type)) { relay('x', () => p.w / 2); relay('y', () => p.h / 2); }
+    if (c.type === 'shape') { relay('w', (w) => w * Math.max(kx, 0.75)); relay('h', (h) => h * Math.max(kx, 0.75)); }
+    if (c.type === 'text') { c.text.maxW = Math.min(0.9, (c.text.maxW || 0.86) + 0.04); }
+    if (c.type === 'captions') { c.cap.items = c.cap.items.filter((i) => i.t1 > from && i.t0 < to).map((i) => ({ ...i, t0: Math.max(0, i.t0 - from), t1: i.t1 - from })); c.cap.y = 0.7; c.cap.size = Math.round(Math.min(p.w, p.h) * 0.07); }
+    return c;
+  }) }));
+  await save('projects', p); if (video) { video.teaserProjectId = p.id; await save('videos', video); }
+  return p;
+}

@@ -12,6 +12,8 @@ import { loadMap, countryNames, findCountry, fitCamera } from '../map.js';
 import { newProject, newClip } from '../engine.js';
 import { nextSlot } from './queue.js';
 import { go } from '../app.js';
+import { PLATFORMS, planPosts, accountById, checkPost } from '../platforms.js';
+import { postNow, markPosted } from '../publish.js';
 
 export async function render(main, arg) {
   const v = arg && byId('videos', arg);
@@ -86,7 +88,7 @@ function draw(main, v) {
     <label class="fld">Target keyword<input id="kw" value="${esc(v.keyword)}"></label>
     <label class="fld" style="grid-column:span 2">Angle (your own point of view)<input id="angle" value="${esc(v.angle)}"></label>
   </div>
-  <div class="tabs" id="wtabs"><button data-t="script" class="on">Script</button><button data-t="pack">Titles and description</button><button data-t="upload">Upload settings</button><button data-t="check">Checklists</button></div>
+  <div class="tabs" id="wtabs"><button data-t="script" class="on">Script</button><button data-t="pack">Titles and description</button><button data-t="upload">Upload settings</button><button data-t="posts">Where it goes${(v.posts || []).length ? ` (${v.posts.length})` : ''}</button><button data-t="check">Checklists</button></div>
   <section id="t-script">
     <div class="row" style="margin-bottom:8px">
       <span class="pill">${v.scenes.length} scenes · ${words(v.scenes.map((s) => s.vo).join(' '))} words · ${fmtTime(total)}</span>
@@ -104,6 +106,7 @@ function draw(main, v) {
   </section>
   <section id="t-pack" hidden>${packTab(v)}</section>
   <section id="t-upload" hidden>${uploadTab(v)}</section>
+  <section id="t-posts" hidden>${postsTab(v)}</section>
   <section id="t-check" hidden>${checkTab(v)}</section>`;
   bind(main, v);
 }
@@ -145,6 +148,19 @@ function uploadTab(v) {
   <div class="row" style="margin-top:10px"><button id="slot">Use next free slot</button><button class="pri" id="toQueue">Go to the upload queue</button></div>
   <p class="dim">A publish time uploads the video as private and YouTube makes it public at that time, even when this app is closed.</p>`;
 }
+let tabNow = 'script';
+function postsTab(v) {
+  const posts = v.posts || [];
+  const st = { planned: ['Planned', 'var(--dim)'], shared: ['Shared to app', 'var(--warn)'], posted: ['Posted', 'var(--ok)'], scheduled: ['Scheduled', 'var(--ok)'] };
+  return `<p class="dim">YouTube is this video's own upload (Upload settings and the Queue). These are the other accounts it goes to, from the brand's routes in Accounts.</p>
+    <div class="row" style="margin-bottom:8px"><button class="pri" id="plan">${posts.length ? 'Refresh the plan' : 'Make the plan'}</button>${v.format === 'long' ? `<button id="teaser">${v.teaserProjectId ? 'Open the vertical teaser' : 'Make a vertical teaser'}</button>` : ''}</div>
+    ${posts.length ? posts.map((p, i) => { const a = accountById(p.accountId); const P = PLATFORMS[a?.platform] || PLATFORMS.other; const iss = checkPost(v, p); const s2 = st[p.status] || st.planned;
+      return `<div class="card" style="margin-bottom:8px;border-left:3px solid ${P.color}"><div class="row"><b>${esc(a?.name || 'Removed account')}</b><span class="pill">${esc(p.cut === 'teaser' ? 'Vertical teaser' : 'Main video')}</span><span class="pill" style="color:${s2[1]}">${s2[0]}</span><span class="sp"></span>
+        <input type="datetime-local" data-pi="${i}" data-pk="at" value="${esc(p.at || '')}" style="width:auto"></div>
+        <textarea data-pi="${i}" data-pk="caption" rows="3" style="margin-top:6px;font-size:14px">${esc(p.caption || '')}</textarea>
+        ${iss.length ? `<ul style="color:var(--warn);font-size:13px;margin:4px 0">${iss.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${p.note ? `<p class="dim" style="font-size:12px">${esc(p.note)}</p>` : ''}
+        <div class="row" style="margin-top:6px"><button class="sm pri" data-post="${i}">${a && a.method === 'api' && (a.igId || a.pageId) ? 'Post' : 'Share to app'}</button>${p.status === 'shared' ? `<button class="sm" data-done="${i}">Mark posted</button>` : ''}<button class="sm ghost" data-rmp="${i}">Remove</button></div></div>`; }).join('') : '<div class="empty">No plan yet. Press "Make the plan" to list every account this video should go to.</div>'}`;
+}
 function checkTab(v) {
   v.checklist ||= {};
   return ROLES.filter((r) => ['script', 'pack', 'edit', 'upload'].includes(r.id)).map((r) => `<div class="card" style="margin-bottom:10px"><h3 style="margin-top:0">${esc(r.name)}</h3><ul class="check">${r.check.map((c, i) => { const k = r.id + i; return `<li><label class="row" style="align-items:flex-start"><input type="checkbox" data-ck="${k}" ${v.checklist[k] ? 'checked' : ''}> <span>${esc(c)}</span></label></li>`; }).join('')}</ul></div>`).join('');
@@ -161,7 +177,7 @@ function bind(main, v) {
   $('#stage').onchange = (e) => { v.stage = e.target.value; persist(); };
   $('#kw').onchange = (e) => { v.keyword = e.target.value; persist(); };
   $('#angle').onchange = (e) => { v.angle = e.target.value; persist(); };
-  $$('#wtabs button').forEach((b) => (b.onclick = () => { $$('#wtabs button').forEach((x) => x.classList.toggle('on', x === b)); for (const s of ['script', 'pack', 'upload', 'check']) $('#t-' + s).hidden = s !== b.dataset.t; }));
+  $$('#wtabs button').forEach((b) => (b.onclick = () => { $$('#wtabs button').forEach((x) => x.classList.toggle('on', x === b)); for (const s of ['script', 'pack', 'upload', 'posts', 'check']) $('#t-' + s).hidden = s !== b.dataset.t; tabNow = b.dataset.t; }));
   // scenes
   $('#scenes').addEventListener('change', (e) => { const row = e.target.closest('.scene'); if (!row) return; const s = v.scenes[+row.dataset.i]; const f = e.target.dataset.f; if (!f) return; s[f] = e.target.value; if (f === 'vo' && s.voiceBlobId) { s.voiceStale = true; } if (f === 'country' && e.target.value && s.visual === 'text') s.visual = 'map'; persist(); if (f === 'vo' || f === 'visual' || f === 'country') refresh(); });
   $('#scenes').addEventListener('click', async (e) => {
@@ -221,6 +237,18 @@ function bind(main, v) {
   $('#caps').onchange = (e) => { v.uploadCaptions = e.target.checked; persist(); };
   $('#slot').onclick = async () => { const s = nextSlot(channelOf(v), v.format); if (!s) return toast('This channel has no posting slots for this format. Add them in Channels.'); v.publishAt = localDT(s); await persist(); $('#pub').value = v.publishAt; toast('Slot set: ' + s.toLocaleString()); };
   $('#toQueue').onclick = () => go('queue');
+  // where it goes
+  $('#t-posts').onchange = async (e) => { const i = e.target.dataset.pi; if (i == null) return; v.posts[+i][e.target.dataset.pk] = e.target.value; await persist(); };
+  $('#t-posts').onclick = async (e) => {
+    const d = e.target.dataset;
+    if (e.target.id === 'plan') { v.posts = planPosts(v); await persist(); if (!v.posts.length) toast('No routes for this brand and format. Add accounts in Accounts.'); refreshKeep(); }
+    if (e.target.id === 'teaser') { if (v.teaserProjectId && byId('projects', v.teaserProjectId)) return go('studio', v.teaserProjectId); if (!v.projectId) return toast('Build the long video first'); const { verticalCut } = await import('./studio.js'); const p = await verticalCut(byId('projects', v.projectId), 0, 45, v); go('studio', p.id); }
+    if (d.post != null) { await postNow(v, v.posts[+d.post]); refreshKeep(); }
+    if (d.done != null) { await markPosted(v, v.posts[+d.done]); refreshKeep(); }
+    if (d.rmp != null) { v.posts.splice(+d.rmp, 1); await persist(); refreshKeep(); }
+  };
+  const refreshKeep = () => { refresh(); $$('#wtabs button').find((b) => b.dataset.t === 'posts')?.click(); };
+  if (tabNow !== 'script') $$('#wtabs button').find((b) => b.dataset.t === tabNow)?.click();
   // checklists
   $('#t-check').onchange = (e) => { const k = e.target.dataset.ck; if (k) { v.checklist[k] = e.target.checked; persist(); } };
 }
@@ -267,7 +295,7 @@ export async function thumbProject(v, template = 'map') {
   T('Background').clips.push(newClip('solid', p, { start: 0, dur: 1, fill: { a: br.bg2 || '#1c2430', b: br.bg || '#0e1116', grad: 'radial' } }));
   const country = v.scenes.find((s) => s.country && findCountry(s.country))?.country;
   if (country && template === 'map') {
-    const cam = fitCamera(country, W, H, 0.08); cam.zoom += Math.log2(0.6); const m = newClip('map', p, { start: 0, dur: 1, map: { style: 'night', hl: [{ name: findCountry(country).name, fill: 'flag', at: -1, raise: true, pulse: false }], dim: true } });
+    const cam = fitCamera(country, W, H, 0.08); cam.zoom += Math.log2(0.6); const m = newClip('map', p, { start: 0, dur: 1, map: { style: 'satellite dark', hl: [{ name: findCountry(country).name, fill: 'flag', at: -1, raise: true, pulse: false }], dim: true } });
     Object.assign(m.props, cam, { x: W * 0.68 }); m.anim = { in: { type: 'none', dur: 0 }, out: { type: 'none', dur: 0 } }; T('Media').clips.push(m);
   }
   T('Text').clips.push(newClip('text', p, { start: 0, dur: 1, text: { value: words3.replace(/^(\S+)/, '*$1*'), font: 'Anton', size: 150, color: '#ffffff', accent: br.accent || '#ffcc00', strokeW: 14, stroke: '#000000', shadow: 1, align: 'left', maxW: 0.5, lineH: 1 }, props: { x: W * 0.06, y: H * 0.5 }, anim: { in: { type: 'none', dur: 0 }, out: { type: 'none', dur: 0 } } }));

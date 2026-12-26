@@ -54,7 +54,7 @@ export function newClip(type, proj, o = {}) {
   if (type === 'text') Object.assign(c, { name: 'Text', text: { value: 'Your text', font: 'Oswald', weight: 700, size: Math.round(m * 0.09), color: '#ffffff', accent: '#ffcc00', stroke: '#000000', strokeW: 0, shadow: 0.5, bg: '', bgPad: 0.35, radius: 0.2, align: 'center', maxW: 0.86, lineH: 1.1, upper: false, preset: 'none', from: 0, to: 100, speed: 1 }, anim: { in: { type: 'pop', dur: 0.35, ease: 'back' }, out: { type: 'fade', dur: 0.25, ease: 'in' } } });
   if (type === 'shape') Object.assign(c, { name: 'Shape', shape: { kind: 'roundrect', fill: '#e8251a', stroke: '', strokeW: 6, radius: 0.18 }, props: { ...c.props, w: m * 0.5, h: m * 0.18, draw: 1, value: 1 } });
   if (type === 'solid') Object.assign(c, { name: 'Background', fill: { a: '#0e1116', b: '#1c2430', grad: 'radial', angle: 90 } });
-  if (type === 'map') Object.assign(c, { name: 'Map', map: { style: 'night', hl: [], routes: [], pins: [], labels: [], dim: false, tilt: 0 }, props: { ...c.props, lon: 20, lat: 30, zoom: 1.2 } });
+  if (type === 'map') Object.assign(c, { name: 'Map', map: { style: 'satellite', hl: [], routes: [], pins: [], labels: [], dim: false, tilt: 0 }, props: { ...c.props, lon: 20, lat: 30, zoom: 1.2 } });
   if (type === 'captions') Object.assign(c, { name: 'Captions', cap: { items: [], style: 'yellow', font: 'Montserrat', size: Math.round(m * 0.065), color: '#ffffff', hi: '#ffd400', y: 0.72, maxWords: 4, upper: true }, props: { ...c.props } });
   if (type === 'video' || type === 'image') Object.assign(c, { fit: 'cover', in: 0, gain: 0, mute: false, radius: 0, border: '', fx: {} });
   if (type === 'adjust') Object.assign(c, { name: 'Adjustment', fx: { grade: 'none', vignette: 0.4 } });
@@ -172,10 +172,12 @@ function drawText(ctx, clip, P, lt, W, H) {
   let ci = 0, wi = 0;
   const karaokeIdx = t.preset === 'karaoke' ? Math.floor(clamp(lt / Math.max(0.1, dur - 0.2), 0, 0.999) * nW) : -1;
   const wordsDur = Math.min(dur * 0.85, nW * 0.22 * (t.speed || 1));
+  const rtl = /[\u0590-\u08FF]/.test(raw); // Urdu, Arabic, Hebrew: words run right to left
+  ctx.direction = rtl ? 'rtl' : 'ltr';
   L.lines.forEach((line, li) => {
     const y = -totalH / 2 + L.lineH * (li + 0.5);
     let x = t.align === 'left' ? 0 : t.align === 'right' ? -line.w : -line.w / 2;
-    for (const w of line.words) {
+    for (const w of rtl ? [...line.words].reverse() : line.words) {
       let word = w.word; let a = 1, sc = 1, dy = 0, dx = 0;
       if (t.preset === 'typewriter') { const left = chars - ci; if (left <= 0) word = ''; else if (left < word.length) word = word.slice(0, left); ci += w.word.length + 1; }
       if (t.preset === 'words') { const wt = (wi / Math.max(1, nW)) * wordsDur; const q = clamp((lt - wt) / 0.18, 0, 1); a = q; sc = lerp(0.5, 1, EASE.back(q)); }

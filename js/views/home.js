@@ -4,6 +4,7 @@ import { S, channelOf, STAGE_LABEL } from '../store.js';
 import { YPP, TIPS } from '../knowledge.js';
 import { slotsOn } from './queue.js';
 import { go } from '../app.js';
+import { dueNow, PLATFORMS } from '../platforms.js';
 
 export async function render(main) {
   const today = localDate(); const now = new Date();
@@ -29,6 +30,7 @@ export async function render(main) {
       <div style="font-size:12px;margin-top:4px" class="dim">or Shorts views ${(st.shortsViews || 0).toLocaleString()} / ${(bar.shorts / 1e6)}M</div><div class="bar"><i style="width:${shP}%;background:var(--blue)"></i></div>
     </div>`;
   }).join('')}</div>
+  ${(() => { const due = dueNow(90); return due.length ? `<div class="card" style="border-color:var(--acc);margin-top:14px"><h3 style="margin-top:0">${due.length} post${due.length > 1 ? 's are' : ' is'} due on other accounts</h3>${due.map(({ v, p, acc }) => `<div class="row" style="font-size:14px;padding:3px 0"><span class="dot" style="background:${(PLATFORMS[acc?.platform] || PLATFORMS.other).color}"></span><b>${esc(p.at.slice(11))}</b> ${esc(acc?.name || '')}: ${esc(v.title)}</div>`).join('')}<button class="pri sm" data-go="queue" style="margin-top:6px">Open the posts</button></div>` : ''; })()}
   <h2>Next steps</h2>
   ${next.length ? `<table><tbody>${next.map((v) => `<tr style="cursor:pointer" data-v="${v.id}"><td><b>${esc(step(v) || '')}</b></td><td>${esc(v.title || '(untitled)')}</td><td class="dim">${esc(channelOf(v)?.name || '')}</td><td>${v.publishAt ? parseLocalDT(v.publishAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nothing in progress. Press Autopilot in the Queue, or start from an idea.</div>'}
   <div class="card" style="margin-top:16px"><span class="pill">${esc(tip[0])}</span><p style="font-size:17px;margin-top:8px">${esc(tip[1])}</p></div>`;

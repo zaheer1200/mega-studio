@@ -1,5 +1,5 @@
 // Offline support: keeps the whole app (code, fonts, maps, flags) on the device after the first visit.
-const CACHE = 'mega-studio-v1';
+const CACHE = 'mega-studio-v2';
 const CORE = [
   "./",
   "css/app.css",
@@ -7,6 +7,8 @@ const CORE = [
   "data/countries-110m.json",
   "data/countries-50m.json",
   "data/countries.json",
+  "data/earth-satellite-mercator-2k.jpg",
+  "data/earth-satellite-mercator.jpg",
   "fonts/anton-latin-400-normal.woff2",
   "fonts/bebas-neue-latin-400-normal.woff2",
   "fonts/inter-latin-400-normal.woff2",
@@ -27,8 +29,12 @@ const CORE = [
   "js/knowledge.js",
   "js/map.js",
   "js/media.js",
+  "js/meta.js",
+  "js/platforms.js",
+  "js/publish.js",
   "js/store.js",
   "js/util.js",
+  "js/views/accounts.js",
   "js/views/analytics.js",
   "js/views/channels.js",
   "js/views/guide.js",
@@ -44,7 +50,7 @@ const CORE = [
   "lib/kokoro.web.js",
   "lib/mediabunny.min.mjs",
   "lib/topojson-client.min.js",
-  "manifest.webmanifest",
+  "manifest.webmanifest"
 ];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

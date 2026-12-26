@@ -18,7 +18,7 @@ export async function render(main) {
     if (d.yt) { try { const tok = await signIn(c.id); const me = await myChannel(tok); if (me) { c.ytChannelId = me.id; c.ytTitle = me.snippet.title; c.stats = { ...(c.stats || {}), subs: +me.statistics.subscriberCount || 0, updated: new Date().toISOString() }; await save('channels', c); toast('Linked to ' + me.snippet.title); render(main); } } catch (er) { toast(er.message, 6000); } }
   };
 }
-async function edit(c, main) {
+export async function edit(c, main, after) {
   const v = (k) => esc(c[k] ?? ''); const b = c.brand || {};
   const res = await modal({ title: 'Channel', wide: true, body: `
     <div class="g2"><label class="fld">Name<input id="name" value="${v('name')}"></label><label class="fld">Handle<input id="handle" value="${v('handle')}" placeholder="@yourhandle"></label>
@@ -34,9 +34,9 @@ async function edit(c, main) {
     actions: [{ label: 'Delete', danger: true, value: 'del' }, { label: 'Cancel', value: null }, { label: 'Save', primary: true, value: (w) => w }],
     onOpen: async (w) => { const tok = tokenFor(c.id); if (tok) { try { const pls = await myPlaylists(tok); w.querySelector('#playlist').innerHTML = '<option value="">None</option>' + pls.map((p) => `<option value="${esc(p.id)}" ${p.id === c.playlistId ? 'selected' : ''}>${esc(p.title)}</option>`).join(''); } catch { /* offline */ } } },
   });
-  if (res === 'del') { if (await confirmBox('Delete channel?', `"${esc(c.name)}" is removed from this app. Its videos stay.`, 'Delete', true)) { await remove('channels', c.id); render(main); } return; }
+  if (res === 'del') { if (await confirmBox('Delete channel?', `"${esc(c.name)}" is removed from this app. Its videos stay.`, 'Delete', true)) { await remove('channels', c.id); (after || render)(main); } return; }
   if (!res) return;
   const g = (id) => res.querySelector('#' + id).value; const slots = (s) => s.split(',').map((x) => x.trim()).filter((x) => /^\d{1,2}:\d{2}$/.test(x)).map((x) => x.padStart(5, '0'));
   Object.assign(c, { name: g('name'), handle: g('handle'), niche: g('niche'), lang: g('lang'), audience: g('audience'), status: g('status'), dailyLong: +g('dailyLong'), dailyShort: +g('dailyShort'), voice: g('voice'), contact: g('contact'), color: g('color'), instructions: g('instructions'), playlistId: g('playlist'), playlistTitle: res.querySelector('#playlist').selectedOptions[0]?.text || '', slots: { long: slots(g('slotsL')), short: slots(g('slotsS')) }, brand: { bg: g('bg'), bg2: g('bg2'), ink: g('ink'), accent: g('accent'), font: g('font') }, stats: { ...(c.stats || {}), subs: +g('subs'), hours: +g('hours'), shortsViews: +g('shorts') } });
-  await save('channels', c); render(main);
+  await save('channels', c); (after || render)(main);
 }

@@ -4,7 +4,7 @@
 import { renderFrame, projectDuration, clearTextCache } from './engine.js';
 import { mixProject, wavBlob } from './audio.js';
 import { ExportMedia } from './media.js';
-import { loadMap, ensureFlags, MAP } from './map.js';
+import { loadMap, ensureFlags, ensureSatellite, MAP } from './map.js';
 
 let MB;
 export const mediabunny = async () => (MB ||= await import(new URL('../lib/mediabunny.min.mjs', import.meta.url).href)
@@ -17,7 +17,7 @@ export async function prepareAssets(proj) {
   clearTextCache();
   if (proj.tracks.some((t) => t.clips.some((c) => c.type === 'map'))) {
     await loadMap();
-    for (const tr of proj.tracks) for (const c of tr.clips) if (c.type === 'map') await ensureFlags(c.map);
+    for (const tr of proj.tracks) for (const c of tr.clips) if (c.type === 'map') { await ensureFlags(c.map); if (/satellite/.test(c.map.style || '')) await ensureSatellite(); }
   }
 }
 
