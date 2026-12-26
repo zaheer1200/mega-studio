@@ -128,7 +128,7 @@ function sceneRow(s, i, v) {
     <div><input data-f="screen" value="${esc(s.screen || '')}" placeholder="On-screen words" style="margin-bottom:4px">
       <div class="g2"><select data-f="visual">${['text', 'map', 'chapter', 'counter', 'image'].map((x) => `<option ${x === s.visual ? 'selected' : ''}>${x}</option>`).join('')}</select>
       <select data-f="sfx">${['none', 'whoosh', 'pop', 'thud', 'impact', 'ping', 'ticks', 'riser', 'soft', 'glitch', 'ding'].map((x) => `<option ${x === s.sfx ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-      <div class="g2" style="margin-top:4px"><input data-f="country" list="cn" value="${esc(s.country || '')}" placeholder="Map country"><input data-f="country2" list="cn" value="${esc(s.country2 || '')}" placeholder="Route to"></div></div></div>`;
+      ${s.country || s.country2 || s.visual === 'map' || /map|geograph|countr|border|history/i.test(`${channelOf(v)?.niche || ''} ${channelOf(v)?.name || ''}`) ? `<div class="g2" style="margin-top:4px"><input data-f="country" list="cn" value="${esc(s.country || '')}" placeholder="Map country"><input data-f="country2" list="cn" value="${esc(s.country2 || '')}" placeholder="Route to"></div>` : ''}</div></div>`;
 }
 function packTab(v) {
   const ch = channelOf(v); const kw = v.keyword || v.title || 'this';
