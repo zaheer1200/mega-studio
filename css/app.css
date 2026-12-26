@@ -339,3 +339,5 @@ body.offline::after{content:'Offline: your work is saved, and posting waits unti
 .cmt .ctext{white-space:pre-wrap;margin-top:4px;font-size:14px;overflow-wrap:anywhere}.cmt{align-items:flex-start}
 .warn-t{color:var(--warn)}
 .menu-pop{max-width:calc(100vw - 24px)}.menu-pop button{white-space:normal}
+
+.kanban .col.drop{outline:2px dashed var(--accent);outline-offset:-4px}.vcard.dragging{opacity:.45}

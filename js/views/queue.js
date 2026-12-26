@@ -46,12 +46,20 @@ export async function render(main, arg) {
 }
 function vcard(v) {
   const ch = channelOf(v);
-  return `<div class="vcard" data-v="${v.id}" style="border-left:3px solid ${esc(ch?.color || '#666')}"><b>${esc(v.title || '(untitled)')}</b><div class="dim" style="font-size:12px">${esc(ch?.name || '')} · ${v.format === 'long' ? 'Long' : 'Short'}${v.publishAt ? ' · ' + parseLocalDT(v.publishAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : ''}${v.exportBlobId ? ' · file ready' : ''}</div></div>`;
+  return `<div class="vcard" data-v="${v.id}" draggable="true" style="border-left:3px solid ${esc(ch?.color || '#666')}"><b>${esc(v.title || '(untitled)')}</b><div class="dim" style="font-size:12px">${esc(ch?.name || '')} · ${v.format === 'long' ? 'Long' : 'Short'}${v.publishAt ? ' · ' + parseLocalDT(v.publishAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : ''}${v.exportBlobId ? ' · file ready' : ''}</div></div>`;
 }
 function board(el) {
   if (!S.videos.length) { el.innerHTML = `<div class="empty"><b>No videos yet</b><br>Press Plan the week to give every free posting time your best ideas, Autopilot: today to make today's videos, or start one from <a href="#ideas">Ideas</a> or <a href="#trends">Trends</a>. On Home, Use top idea fills one posting time.</div>`; return; }
-  el.innerHTML = `<div class="kanban">${STAGES.map((s) => { const vs = S.videos.filter((v) => v.stage === s).sort((a, b) => (a.publishAt || '9').localeCompare(b.publishAt || '9')); return `<div class="col"><div class="row"><b>${STAGE_LABEL[s]}</b><span class="sp"></span><span class="pill">${vs.length}</span></div>${vs.map(vcard).join('')}</div>`; }).join('')}</div>`;
+  el.innerHTML = `<div class="kanban">${STAGES.map((s) => { const vs = S.videos.filter((v) => v.stage === s).sort((a, b) => (a.publishAt || '9').localeCompare(b.publishAt || '9')); return `<div class="col" data-stage="${s}"><div class="row"><b>${STAGE_LABEL[s]}</b><span class="sp"></span><span class="pill">${vs.length}</span></div>${vs.map(vcard).join('')}</div>`; }).join('')}</div>`;
   el.onclick = (e) => { const c = e.target.closest('[data-v]'); if (c) go('writer', c.dataset.v); };
+  // Drag a card to another column to change its stage (computer); the Writer's stage picker does the same on a phone.
+  let dragId = null;
+  el.ondragstart = (e) => { const c = e.target.closest('[data-v]'); if (!c) return; dragId = c.dataset.v; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); c.classList.add('dragging'); };
+  el.ondragend = (e) => { e.target.closest?.('[data-v]')?.classList.remove('dragging'); el.querySelectorAll('.col.drop').forEach((x) => x.classList.remove('drop')); };
+  el.ondragover = (e) => { const col = e.target.closest('.col[data-stage]'); if (!col || !dragId) return; e.preventDefault(); el.querySelectorAll('.col.drop').forEach((x) => x !== col && x.classList.remove('drop')); col.classList.add('drop'); };
+  el.ondrop = async (e) => { const col = e.target.closest('.col[data-stage]'); const v = dragId && byId('videos', dragId); dragId = null; if (!col || !v) return; e.preventDefault();
+    if (v.stage !== col.dataset.stage) { v.stage = col.dataset.stage; await save('videos', v); toast(`Moved to ${STAGE_LABEL[v.stage]}`); }
+    board(el); };
 }
 // Planned videos and posts for the next 30 days as an .ics file (opens in Google Calendar, Apple or Outlook).
 export function icsText(now = Date.now()) {
