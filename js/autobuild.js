@@ -1,0 +1,91 @@
+// Script to video: turns a video's scenes into a finished, editable Studio project.
+// Map scenes fly the camera from country to country with reveals; on-screen words animate in;
+// chapter cards, counters, captions, a 60-second timer for daily recaps, and sound effects
+// placed by the house rules (whoosh on moves, pop on reveals, impact on chapter cards).
+import { newProject, newClip, makeCaptionItems } from './engine.js';
+import { fitCamera, findCountry, loadMap } from './map.js';
+import { S } from './store.js';
+import { words } from './util.js';
+
+export function sceneSeconds(sc, format) {
+  if (sc.voiceDur) return sc.voiceDur + 0.15;
+  const wpm = format === 'long' ? S.settings.wpm : S.settings.shortWpm;
+  return Math.max(1.6, words(sc.vo) / wpm * 60 + 0.3);
+}
+
+export async function buildProject(video, channel, { captions = video.format !== 'long', timer = /dawn/i.test(channel?.name || '') } = {}) {
+  await loadMap().catch(() => {});
+  const fmt = video.format === 'long' ? 'long' : 'short';
+  const p = newProject({ format: fmt, name: video.title || 'Video', channelId: video.channelId, videoId: video.id });
+  const W = p.w, H = p.h, m = Math.min(W, H); const br = channel?.brand || {};
+  const T = (n) => p.tracks.find((t) => t.name === n);
+  const paper = br.bg && parseInt(br.bg.slice(1, 3), 16) > 180; // light brand (like the Dawn page)
+  let t = 0; const times = video.scenes.map((sc) => { const s = { t0: t, dur: sceneSeconds(sc, video.format) }; t += s.dur; return s; });
+  const total = Math.max(1, t);
+  T('Background').clips.push(newClip('solid', p, { start: 0, dur: total, fill: { a: br.bg2 || '#1c2430', b: br.bg || '#0e1116', grad: 'radial' } }));
+
+  // one continuous map clip, the camera flying between the scenes' countries
+  const mapScenes = video.scenes.map((sc, i) => ({ sc, i })).filter(({ sc }) => sc.country && findCountry(sc.country));
+  if (mapScenes.length) {
+    const first = mapScenes[0].i; const start = times[first].t0;
+    const mapClip = newClip('map', p, { start, dur: total - start, name: 'Map', map: { style: paper ? 'paper' : 'night', hl: [], routes: [], pins: [], labels: [], dim: false } });
+    const kf = { lon: [], lat: [], zoom: [] }; let prev = null;
+    for (const { sc, i } of mapScenes) {
+      const lt = times[i].t0 - start; const list = [sc.country, sc.country2].filter(Boolean);
+      const cam = fitCamera(list, W, H, fmt === 'short' ? 0.12 : 0.2) || { lon: 0, lat: 20, zoom: 1 };
+      const at = lt + Math.min(0.9, times[i].dur * 0.35);
+      if (prev) { kf.lon.push({ t: Math.max(prev.t + 0.01, lt - 0.05), v: prev.cam.lon, e: 'inOut' }); kf.lat.push({ t: Math.max(prev.t + 0.01, lt - 0.05), v: prev.cam.lat, e: 'inOut' }); kf.zoom.push({ t: Math.max(prev.t + 0.01, lt - 0.05), v: prev.cam.zoom, e: 'inOut' }); }
+      const arrive = lt + Math.min(1.1, times[i].dur * 0.45);
+      kf.lon.push({ t: arrive, v: cam.lon, e: 'inOut' }); kf.lat.push({ t: arrive, v: cam.lat, e: 'inOut' }); kf.zoom.push({ t: arrive, v: cam.zoom, e: 'inOut' });
+      // slow push-in while the narrator talks
+      const hold = lt + times[i].dur - 0.1; if (hold > arrive + 0.5) { kf.lon.push({ t: hold, v: cam.lon, e: 'linear' }); kf.lat.push({ t: hold, v: cam.lat, e: 'linear' }); kf.zoom.push({ t: hold, v: cam.zoom + 0.12, e: 'linear' }); }
+      prev = { t: hold > arrive ? hold : arrive, cam: { ...cam, zoom: hold > arrive + 0.5 ? cam.zoom + 0.12 : cam.zoom } };
+      if (!mapClip.map.hl.some((h) => h.name === findCountry(sc.country).name)) mapClip.map.hl.push({ name: findCountry(sc.country).name, fill: sc.flag === false ? '' : 'flag', at: arrive - 0.1, label: true, raise: true });
+      if (sc.country2 && findCountry(sc.country2)) {
+        if (!mapClip.map.hl.some((h) => h.name === findCountry(sc.country2).name)) mapClip.map.hl.push({ name: findCountry(sc.country2).name, fill: '#ff5a36', at: arrive + 0.5, label: true });
+        mapClip.map.routes.push({ from: findCountry(sc.country).name, to: findCountry(sc.country2).name, at: arrive + 0.3, dur: 1.4 });
+        T('Sound effects').clips.push(newClip('sfx', p, { start: start + arrive + 0.3, dur: 1.5, sfx: 'riser', name: 'Riser', gain: -9 }));
+      }
+      T('Sound effects').clips.push(newClip('sfx', p, { start: start + Math.max(0, lt - 0.05), dur: 0.9, sfx: 'whoosh', name: 'Whoosh', gain: -8 }));
+      T('Sound effects').clips.push(newClip('sfx', p, { start: start + arrive - 0.1, dur: 0.5, sfx: 'pop', name: 'Pop', gain: -7 }));
+      T('Sound effects').clips.push(newClip('sfx', p, { start: start + arrive - 0.05, dur: 0.6, sfx: 'thud', name: 'Thud', gain: -9 }));
+    }
+    mapClip.kf = kf; T('Media').clips.push(mapClip);
+    if (first > 0) T('Media').clips.push(newClip('solid', p, { start: 0, dur: start, fill: { a: br.bg2 || '#1c2430', b: br.bg || '#0e1116', grad: 'radial' } }));
+  }
+
+  const textY = fmt === 'short' ? H * 0.2 : H * 0.8;
+  let chapter = 0;
+  video.scenes.forEach((sc, i) => {
+    const { t0, dur } = times[i]; const vis = sc.visual || 'text';
+    if (vis === 'chapter') {
+      chapter++;
+      T('Graphics').clips.push(newClip('shape', p, { start: t0, dur: Math.min(2.4, dur), name: 'Chapter band', shape: { kind: 'rect', fill: 'rgba(0,0,0,0.72)' }, props: { w: W, h: m * 0.34, y: H / 2 }, anim: { in: { type: 'wipeL', dur: 0.35 }, out: { type: 'fade', dur: 0.3 } } }));
+      T('Text').clips.push(newClip('text', p, { start: t0 + 0.1, dur: Math.min(2.3, dur), name: 'Chapter', text: { value: `CHAPTER ${chapter}\n*${(sc.screen || sc.title || '').toUpperCase()}*`, font: br.font || 'Oswald', size: Math.round(m * 0.085), color: br.ink || '#fff', accent: br.accent || '#ffcc00', lineH: 1.05 }, props: { y: H / 2 }, anim: { in: { type: 'slideU', dur: 0.4, ease: 'out' }, out: { type: 'fade', dur: 0.25 } } }));
+      T('Sound effects').clips.push(newClip('sfx', p, { start: t0, dur: 0.9, sfx: 'whoosh', gain: -7 }), newClip('sfx', p, { start: t0 + 0.15, dur: 1.2, sfx: 'impact', gain: -10 }));
+    } else if (sc.screen) {
+      const num = String(sc.screen).match(/^([^\d-]*)(-?[\d,.]+)(.*)$/);
+      const counter = vis === 'counter' && num;
+      const tc = newClip('text', p, {
+        start: t0 + 0.05, dur: Math.max(1, dur - 0.05), name: 'On-screen words',
+        text: { value: counter ? `${num[1]}{n}${num[3]}` : sc.screen, font: br.font || 'Oswald', size: Math.round(m * (fmt === 'short' ? 0.1 : 0.075)), color: br.ink || '#fff', accent: br.accent || '#ffcc00', preset: counter ? 'counter' : 'words', from: 0, to: counter ? +num[2].replace(/,/g, '') : 0, strokeW: 0, shadow: 0.8, bg: counter ? (br.accent || '#e8251a') : '' , upper: true },
+        props: { y: textY }, anim: { in: { type: counter ? 'pop' : 'none', dur: 0.3, ease: 'back' }, out: { type: 'fade', dur: 0.2 } },
+      });
+      T('Text').clips.push(tc);
+      if (counter) T('Sound effects').clips.push(newClip('sfx', p, { start: t0 + 0.05, dur: 1.2, sfx: 'ticks', gain: -10 }));
+      else if (!sc.country) T('Sound effects').clips.push(newClip('sfx', p, { start: t0 + 0.05, dur: 0.3, sfx: i === 0 ? 'impact' : 'pop', gain: -9 }));
+    }
+    if (sc.sfx && sc.sfx !== 'none' && !['whoosh', 'pop'].includes(sc.sfx)) T('Sound effects').clips.push(newClip('sfx', p, { start: t0, dur: 1, sfx: sc.sfx, gain: -9 }));
+    if (sc.voiceBlobId) T('Voice').clips.push(newClip('voice', p, { start: t0, dur: sc.voiceDur, blobId: sc.voiceBlobId, name: `Voice ${i + 1}`, text: sc.vo }));
+    else if (sc.vo) T('Voice').clips.push(newClip('voice', p, { start: t0, dur: dur - 0.15, name: `Voice ${i + 1} (needs audio)`, text: sc.vo }));
+  });
+  if (captions) {
+    const items = []; video.scenes.forEach((sc, i) => { if (sc.vo) items.push(...makeCaptionItems(sc.vo, times[i].t0, times[i].t0 + (sc.voiceDur || times[i].dur - 0.15), 3)); });
+    const c = newClip('captions', p, { start: 0, dur: total, name: 'Captions' }); c.cap.items = items; c.cap.font = 'Montserrat'; c.cap.hi = br.accent || '#ffd400'; c.cap.y = fmt === 'short' ? 0.7 : 0.86; c.cap.size = Math.round(m * (fmt === 'short' ? 0.07 : 0.05));
+    T('Captions').clips.push(c);
+  }
+  if (timer) T('Graphics').clips.push(newClip('shape', p, { start: 0, dur: Math.min(60, total), name: '60-second timer', shape: { kind: 'timer', fill: br.accent || '#0a8f5b', stroke: 'rgba(0,0,0,.15)' }, props: { x: W - m * 0.12, y: m * 0.12, w: m * 0.14, h: m * 0.14 } }));
+  T('Graphics').clips.push(newClip('adjust', p, { start: 0, dur: total, name: 'Look (vignette)', fx: { vignette: paper ? 0.15 : 0.4, grade: 'none' } }));
+  for (const tr of p.tracks) tr.clips.sort((a, b) => a.start - b.start);
+  return p;
+}

@@ -1,0 +1,59 @@
+// Everything is stored on this device in IndexedDB: records (channels, videos, ideas,
+// projects, settings) and media blobs (clips, voice, exports). No server.
+const DB_NAME = 'mega-studio', VER = 1;
+let dbp;
+function open() {
+  if (dbp) return dbp;
+  dbp = new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, VER);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      for (const s of ['channels', 'videos', 'ideas', 'projects', 'uploads']) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+      if (!d.objectStoreNames.contains('blobs')) d.createObjectStore('blobs');
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  return dbp;
+}
+const tx = async (store, mode, fn) => {
+  const d = await open();
+  return new Promise((res, rej) => {
+    const t = d.transaction(store, mode); const s = t.objectStore(store);
+    const out = fn(s);
+    t.oncomplete = () => res(out?.result ?? out);
+    t.onerror = () => rej(t.error);
+  });
+};
+export const all = (store) => tx(store, 'readonly', (s) => s.getAll());
+export const get = (store, id) => tx(store, 'readonly', (s) => s.get(id));
+export const put = (store, obj) => tx(store, 'readwrite', (s) => { s.put(obj); return obj; });
+export const del = (store, id) => tx(store, 'readwrite', (s) => s.delete(id));
+export const kvGet = (k) => tx('kv', 'readonly', (s) => s.get(k));
+export const kvSet = (k, v) => tx('kv', 'readwrite', (s) => s.put(v, k));
+export const blobGet = (k) => tx('blobs', 'readonly', (s) => s.get(k));
+export const blobSet = (k, v) => tx('blobs', 'readwrite', (s) => s.put(v, k));
+export const blobDel = (k) => tx('blobs', 'readwrite', (s) => s.delete(k));
+export const blobKeys = () => tx('blobs', 'readonly', (s) => s.getAllKeys());
+
+export async function exportAll(withMedia = false) {
+  const out = { app: 'mega-studio', version: 1, at: new Date().toISOString() };
+  for (const s of ['channels', 'videos', 'ideas', 'projects', 'uploads']) out[s] = await all(s);
+  out.settings = await kvGet('settings');
+  if (withMedia) {
+    out.blobs = {};
+    for (const k of await blobKeys()) {
+      const b = await blobGet(k);
+      if (b instanceof Blob) out.blobs[k] = { type: b.type, data: await blobToB64(b) };
+    }
+  }
+  return out;
+}
+export async function importAll(data) {
+  for (const s of ['channels', 'videos', 'ideas', 'projects', 'uploads']) for (const o of data[s] || []) await put(s, o);
+  if (data.settings) await kvSet('settings', data.settings);
+  for (const [k, v] of Object.entries(data.blobs || {})) await blobSet(k, b64ToBlob(v.data, v.type));
+}
+function blobToB64(b) { return new Promise((r) => { const f = new FileReader(); f.onload = () => r(String(f.result).split(',')[1]); f.readAsDataURL(b); }); }
+function b64ToBlob(s, type) { const bin = atob(s); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type }); }

@@ -1,0 +1,73 @@
+// In-memory copy of the device database, with save helpers and change events.
+import * as db from './db.js';
+import { uid } from './util.js';
+
+export const S = { channels: [], videos: [], ideas: [], projects: [], uploads: [], settings: {} };
+const listeners = new Set();
+export const onChange = (fn) => (listeners.add(fn), () => listeners.delete(fn));
+export const emit = (what) => listeners.forEach((f) => f(what));
+
+export const DEFAULT_SETTINGS = {
+  apiKey: '', oauthClientId: '', region: 'US', tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  wpm: 145, shortWpm: 165,
+  ai: { provider: 'none', key: '', model: '', base: '' },
+  voice: { engine: 'kokoro', kokoroVoice: 'am_michael', speed: 1, dtype: 'q8' },
+  loudness: -14, peak: -1.5, noMusic: true,
+  uploadsToday: { date: '', n: 0 },
+};
+
+export async function load() {
+  for (const s of ['channels', 'videos', 'ideas', 'projects', 'uploads']) S[s] = await db.all(s);
+  S.settings = Object.assign({}, DEFAULT_SETTINGS, (await db.kvGet('settings')) || {});
+  S.settings.ai = Object.assign({}, DEFAULT_SETTINGS.ai, S.settings.ai);
+  S.settings.voice = Object.assign({}, DEFAULT_SETTINGS.voice, S.settings.voice);
+  if (!S.channels.length) await seed();
+}
+export async function saveSettings() { await db.kvSet('settings', S.settings); emit('settings'); }
+export async function save(store, obj) {
+  obj.updated = Date.now();
+  const list = S[store]; const i = list.findIndex((o) => o.id === obj.id);
+  if (i < 0) list.push(obj); else list[i] = obj;
+  await db.put(store, obj); emit(store); return obj;
+}
+export async function remove(store, id) { S[store] = S[store].filter((o) => o.id !== id); await db.del(store, id); emit(store); }
+export const byId = (store, id) => S[store].find((o) => o.id === id);
+export const channelOf = (v) => byId('channels', v?.channelId) || S.channels[0];
+
+export const STAGES = ['idea', 'script', 'voice', 'edit', 'thumbnail', 'ready', 'scheduled', 'published'];
+export const STAGE_LABEL = { idea: 'Idea', script: 'Script', voice: 'Voice', edit: 'Edit', thumbnail: 'Thumbnail', ready: 'Ready to upload', scheduled: 'Scheduled', published: 'Published' };
+
+export function newChannel(p = {}) {
+  return Object.assign({
+    id: uid('ch_'), name: 'New channel', handle: '', niche: '', lang: 'English', audience: 'US, UK, CA, AU',
+    color: '#e8251a', instructions: 'Voiceover and sound effects only. No music.',
+    dailyLong: 1, dailyShort: 2, slots: { long: ['18:00'], short: ['12:00', '20:00'] },
+    brand: { bg: '#0e1116', bg2: '#1c2430', ink: '#ffffff', accent: '#e8251a', font: 'Oswald' },
+    voice: 'am_michael', status: 'active', stats: { subs: 0, hours: 0, shortsViews: 0, updated: '' }, playlistId: '', ytChannelId: '',
+  }, p);
+}
+export function newVideo(p = {}) {
+  return Object.assign({ id: uid('v_'), channelId: S.channels[0]?.id, title: '', format: 'short', stage: 'idea', keyword: '', angle: '', scenes: [], titles: [], description: '', tags: '', privacy: 'private', publishAt: '', checklist: {}, notes: '', created: Date.now() }, p);
+}
+
+async function seed() {
+  // Starting channels from the owner's projects. He can edit or remove them.
+  const map = newChannel({ name: 'MapInfo Insights', niche: 'Map-animated history and geography explainers', color: '#e8251a', voice: 'am_michael',
+    instructions: 'History on the map beats geography facts. Male voice, no music, sound effects about 6 dB under the voice. Dark map, 2-3 bright colours, flags inside countries. Shorts 30-50 s that loop; long videos 8:00 with 6-8 chapters. Final loudness -14 LUFS, peak -1.5 dB.',
+    brand: { bg: '#0b1220', bg2: '#16233a', ink: '#ffffff', accent: '#ffcc00', font: 'Oswald' } });
+  const tower = newChannel({ name: 'Tap to Tower', niche: '3D-style long videos and Shorts', color: '#2f7bff', dailyLong: 0, dailyShort: 2, voice: 'am_adam',
+    brand: { bg: '#0d0d12', bg2: '#22223a', ink: '#ffffff', accent: '#2f7bff', font: 'Anton' } });
+  const dawn = newChannel({ name: 'Zaheer | Dawn Brief & English', niche: 'Daily Dawn current affairs for CSS/PMS students', lang: 'English + Urdu', audience: 'Pakistan', color: '#0a8f5b', dailyLong: 0, dailyShort: 1,
+    slots: { long: [], short: ['20:00'] }, voice: 'am_michael',
+    instructions: 'Same format every day: a 60-second recap of Dawn highlights with an on-screen 60-second timer, smooth soft transitions, no harsh sound. English with Urdu, editorial word of the day, map or graph visuals where they fit. End with "join my WhatsApp channel English with Zaheer". Exam-paper style, PPSC/FPSC level.',
+    brand: { bg: '#f4f1ea', bg2: '#e3ddd0', ink: '#111111', accent: '#0a8f5b', font: 'Montserrat' } });
+  for (const c of [map, tower, dawn]) await save('channels', c);
+  const ideas = [
+    ['The day the biggest country on Earth disappeared', 'soviet union collapse map', 'anniversary angle, 15 republics one by one', 'long'],
+    ['Why Russia has an exclave inside Europe', 'kaliningrad history', 'one strange border, story with a twist', 'short'],
+    ['How one country became two in a single night', 'country split map', 'dated event, map reveals', 'short'],
+    ['Why Africa\'s borders are so straight', 'africa borders explained', 'map lines drawn on screen', 'long'],
+    ['The tiny country that owns a slice of another', 'enclave exclave map', 'pins and zoom', 'short'],
+  ];
+  for (const [idea, keyword, angle, format] of ideas) await save('ideas', { id: uid('i_'), channelId: map.id, idea, keyword, angle, format, source: 'Starter ideas', created: Date.now() });
+}
