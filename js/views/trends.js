@@ -1,6 +1,6 @@
 // Trends: one clean list of what is taking off now, with "Make a video" on every item.
 import { $, $$, esc, toast, uid } from '../util.js';
-import { S, save, newVideo, saveSettings } from '../store.js';
+import { S, save, newVideo, saveSettings, similar } from '../store.js';
 import { hasKey, CATEGORIES, signInRedirect } from '../youtube.js';
 import { COUNTRIES, nichePreset, ytPopular, ytRisers, wikiTop, redditHot, hnTop, searchesNow, newsNow, LINKS, hotWords } from '../trends.js';
 import { go } from '../app.js';
@@ -87,7 +87,7 @@ export async function render(main) {
     const m = e.target.dataset.make, d = e.target.dataset.idea; if (m == null && d == null) return;
     const it = st.items[+(m ?? d)]; const fmt = st.src === 'shorts' || it.short ? 'short' : (brand?.dailyLong ? 'long' : 'short');
     const src = SOURCES.find(([k]) => k === st.src)[1];
-    if (d != null) { await save('ideas', { id: uid('i_'), channelId: st.brand, idea: it.title, keyword: st.topic || '', angle: `Trending on ${src}: ${it.url || ''}`, format: fmt, source: 'Trends · ' + src, created: Date.now() }); toast('Saved to ideas'); return; }
+    if (d != null) { if (similar(it.title, st.brand, '')) { toast('Already in your ideas'); return; } await save('ideas', { id: uid('i_'), channelId: st.brand, idea: it.title, keyword: st.topic || '', angle: `Trending on ${src}: ${it.url || ''}`, format: fmt, source: 'Trends · ' + src, created: Date.now() }); toast('Saved to ideas'); return; }
     const v = newVideo({ channelId: st.brand, title: it.title, keyword: st.topic || it.title, angle: `Trending on ${src} (${new Date().toLocaleDateString()}). Find your own angle; check every fact.`, format: fmt, notes: `Source: ${it.url || ''}` });
     await save('videos', v); toast('Opening the Writer'); go('writer', v.id);
     // With an AI tool connected, three angles for this brand arrive in the video's notes a moment later.

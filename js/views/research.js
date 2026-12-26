@@ -1,7 +1,7 @@
 // Research: breakouts (outlier score = views / channel average), trending, keyword
 // expansion from YouTube autocomplete, rival channels, comment questions, niche scoring.
 import { $, $$, esc, toast, uid, fmtTime } from '../util.js';
-import { S, save } from '../store.js';
+import { S, save, similar } from '../store.js';
 import { breakouts, trending, expandKeyword, channelLookup, topComments, CATEGORIES, hasKey } from '../youtube.js';
 import { NICHES, NICHE_SOURCES } from '../knowledge.js';
 import { keywordReport, scoreWord, trackerList, trackerAdd, trackerCheck, trackerRemove, growth } from '../seo.js';
@@ -16,7 +16,7 @@ export async function render(main) {
   ({ score: kscore, track, break: brk, trend, kw, spy, com, niche })[tab]($('#rb'));
 }
 const chOpts = () => S.channels.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
-async function saveIdea(title, keyword, channelId, format = 'short', source = 'Research') { await save('ideas', { id: uid('i_'), channelId, idea: title, keyword, angle: '', format, source, created: Date.now() }); toast('Saved to ideas'); }
+async function saveIdea(title, keyword, channelId, format = 'short', source = 'Research') { if (similar(title, channelId, '')) return toast('Already in your ideas'); await save('ideas', { id: uid('i_'), channelId, idea: title, keyword, angle: '', format, source, created: Date.now() }); toast('Saved to ideas'); }
 function vidTable(list, withOutlier = true) {
   return `<div class="scroll"><table><thead><tr><th></th><th>Video</th><th>Views</th>${withOutlier ? '<th>× channel avg</th><th>Subs</th>' : ''}<th>Length</th><th></th></tr></thead><tbody>${list.map((v) => `<tr><td style="width:120px">${v.thumb ? `<img src="${esc(v.thumb)}" alt="" style="width:110px;border-radius:6px">` : ''}</td><td><a href="https://youtu.be/${esc(v.id)}" target="_blank" rel="noopener">${esc(v.title)}</a><div class="dim" style="font-size:12px">${esc(v.channel)} · ${new Date(v.published).toLocaleDateString()}</div></td><td>${v.views.toLocaleString()}</td>${withOutlier ? `<td><b style="color:${v.outlier >= 3 ? 'var(--ok)' : 'inherit'}">${v.outlier ? v.outlier.toFixed(1) + '×' : '-'}</b></td><td>${(v.subs || 0).toLocaleString()}</td>` : ''}<td>${fmtTime(v.secs)}</td><td><button class="sm" data-save="${esc(v.title)}" data-fmt="${v.secs > 70 ? 'long' : 'short'}">Save idea</button></td></tr>`).join('')}</tbody></table></div>`;
 }

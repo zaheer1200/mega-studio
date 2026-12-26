@@ -1,6 +1,7 @@
 // Idea bank: every idea with its keyword, angle, pillar and format, per channel.
 import { $, esc, uid, toast, modal } from '../util.js';
-import { S, save, remove, byId, newVideo } from '../store.js';
+import { S, save, remove, byId, newVideo, similar } from '../store.js';
+export { similar };
 import { aiReady, ideasFor } from '../ai.js';
 import { go } from '../app.js';
 
@@ -42,15 +43,6 @@ export async function render(main) {
     if (d.score) { const i = byId('ideas', d.score); e.target.textContent = 'Checking…'; try { const { keywordReport } = await import('../seo.js'); const r = await keywordReport(i.keyword); i.demand = { score: r.score, volume: r.volume, competition: r.competition, at: Date.now() }; if (!i.priority) i.priority = r.score >= 70 ? 5 : r.score >= 55 ? 4 : r.score >= 40 ? 3 : 2; await save('ideas', i); toast(`Score ${r.score}: demand ${r.volume}, competition ${r.competition}`); } catch (er) { toast(er.message, 8000); } render(main); }
     if (d.make) { const i = byId('ideas', d.make); if (i.used && byId('videos', i.used)) return go('writer', i.used); const v = newVideo({ channelId: i.channelId, title: i.idea, keyword: i.keyword, angle: i.angle, format: i.format || 'short', stage: 'script' }); await save('videos', v); i.used = v.id; await save('ideas', i); go('writer', v.id); }
   };
-}
-const STOP = new Set('the a an of to in on for and or how why what is are was with from by at its it this that your you do does did vs'.split(' '));
-const bag = (t) => new Set(String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w)));
-export function similar(text, chId, selfId) {
-  const a = bag(text); if (a.size < 2) return null;
-  const pool = [...S.ideas.filter((x) => x.id !== selfId && x.channelId === chId).map((x) => ({ kind: 'idea', text: x.idea })), ...S.videos.filter((v) => v.channelId === chId && v.title).map((v) => ({ kind: 'video', text: v.title }))];
-  let best = null, top = 0;
-  for (const p of pool) { const b = bag(p.text); if (!b.size) continue; let n = 0; for (const w of a) if (b.has(w)) n++; const sc = n / Math.min(a.size, b.size); if (n >= 2 && sc > top) { top = sc; best = p; } }
-  return top >= 0.6 ? best : null;
 }
 async function edit(i, main) {
   const r = await modal({ title: 'Idea', body: `<label class="fld">Idea<input id="a" value="${esc(i.idea)}"></label><p class="small warn-t" id="dup" hidden></p><label class="fld">Keyword<input id="b" value="${esc(i.keyword)}"></label><label class="fld">Angle<input id="c" value="${esc(i.angle)}"></label><label class="fld">Pillar (series)<input id="p" value="${esc(i.pillar || '')}"></label>

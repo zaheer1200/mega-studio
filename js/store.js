@@ -125,3 +125,14 @@ export async function fillIdeaPacks(brand) {
   }
   if (!brand) { S.settings.fix5 = true; await saveSettings(); }
 }
+
+// Near-duplicate check for ideas: shared words against the same brand's ideas and video titles.
+const IDEA_STOP = new Set('the a an of to in on for and or how why what is are was with from by at its it this that your you do does did vs'.split(' '));
+const bag = (t) => new Set(String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !IDEA_STOP.has(w)));
+export function similar(text, chId, selfId) {
+  const a = bag(text); if (a.size < 2) return null;
+  const pool = [...S.ideas.filter((x) => x.id !== selfId && x.channelId === chId).map((x) => ({ kind: 'idea', text: x.idea })), ...S.videos.filter((v) => v.channelId === chId && v.title).map((v) => ({ kind: 'video', text: v.title }))];
+  let best = null, top = 0;
+  for (const p of pool) { const b = bag(p.text); if (!b.size) continue; let n = 0; for (const w of a) if (b.has(w)) n++; const sc = n / Math.min(a.size, b.size); if (n >= 2 && sc > top) { top = sc; best = p; } }
+  return top >= 0.6 ? best : null;
+}
