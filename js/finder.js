@@ -13,6 +13,11 @@ export function openFinder(routes, go) {
     ...routes.map(([r, l]) => ({ kind: 'Screen', label: l, go: () => go(r) })),
     { kind: 'Do', label: 'New video', go: () => go('writer', 'new') },
     { kind: 'Do', label: 'Add an idea', go: () => go('ideas') },
+    { kind: 'Do', label: 'Plan the week', sub: 'fill free posting times with your best ideas', go: () => go('queue', 'plan') },
+    { kind: 'Do', label: 'Answer comments', sub: 'Analytics, Comments', go: () => go('analytics') },
+    { kind: 'Do', label: 'Free up space', sub: 'Queue, Upload log', go: () => go('queue', 'log') },
+    { kind: 'Do', label: 'Turn on sync', sub: 'phone and computer', go: () => go('settings') },
+    { kind: 'Do', label: 'Connect an AI tool', go: () => go('tools') },
     ...S.videos.map((v) => ({ kind: 'Video', label: v.title || '(untitled video)', sub: S.channels.find((c) => c.id === v.channelId)?.name, extra: v.keyword || '', go: () => go('writer', v.id) })),
     ...S.ideas.map((i) => ({ kind: 'Idea', label: i.idea, sub: S.channels.find((c) => c.id === i.channelId)?.name, extra: `${i.keyword || ''} ${i.pillar || ''}`, go: () => go('ideas') })),
     ...S.channels.map((c) => ({ kind: 'Brand', label: c.name, sub: c.niche, go: () => go('channels') })),
@@ -20,7 +25,7 @@ export function openFinder(routes, go) {
   const score = (it, words) => { const t = (it.label + ' ' + (it.sub || '') + ' ' + (it.extra || '')).toLowerCase(); let s = 0; for (const w of words) { const i = t.indexOf(w); if (i < 0) return -1; s += i === 0 ? 3 : 1; } return s + (it.kind === 'Screen' ? 2 : it.kind === 'Do' ? 1.5 : 0); };
   const draw = () => {
     const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
-    items = words.length ? all().map((it) => [score(it, words), it]).filter(([s]) => s >= 0).sort((a, b) => b[0] - a[0]).slice(0, 12).map(([, it]) => it) : all().filter((it) => it.kind === 'Screen' || it.kind === 'Do').slice(0, 12);
+    items = words.length ? all().map((it) => [score(it, words), it]).filter(([s]) => s >= 0).sort((a, b) => b[0] - a[0]).slice(0, 12).map(([, it]) => it) : all().filter((it) => it.kind === 'Screen' || it.kind === 'Do').slice(0, 14);
     sel = Math.min(sel, Math.max(0, items.length - 1));
     res.innerHTML = items.length ? items.map((it, i) => `<button class="fitem ${i === sel ? 'on' : ''}" data-i="${i}"><span class="chip">${it.kind}</span><span class="sp">${esc(it.label)}${it.sub ? `<span class="dim small"> · ${esc(it.sub)}</span>` : ''}</span></button>`).join('') : '<p class="dim" style="padding:10px">Nothing found.</p>';
   };
