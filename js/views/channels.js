@@ -51,7 +51,7 @@ export async function addBrand(main, after) {
   const k = await modal({ title: 'What kind of brand?', body: `<div class="list">${STARTS.map(([key, label, d]) => `<button class="litem" data-k="${key}"><div class="sp"><b>${esc(label)}</b><small>${esc(d.niche || 'Start empty and fill everything in yourself.')}</small></div></button>`).join('')}</div>`,
     actions: [{ label: 'Cancel', value: null }], onOpen: (w, close) => w.querySelector('.list').addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) close(b.dataset.k); }) });
   if (!k) return; const [, label, d] = STARTS.find(([key]) => key === k);
-  return edit(newChannel({ ...d, name: k === 'blank' ? '' : label, isNew: true }), main, after);
+  return edit(newChannel({ ...structuredClone(d), name: k === 'blank' ? '' : label, isNew: true }), main, after);
 }
 // Starting points for a new brand. Every field can be changed afterwards.
 const STARTS = [

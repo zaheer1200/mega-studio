@@ -228,3 +228,7 @@ export function earnings({ views = 0, rpmLow = 2.5, rpmHigh = 5.5 }) {
   return { low: views / 1000 * rpmLow, mid: views / 1000 * mid, high: views / 1000 * rpmHigh };
 }
 export function viewsForHours(hours, avgMinutes) { return Math.ceil(hours * 60 / Math.max(0.1, avgMinutes)); }
+
+// The script shape for a brand: the daily recap for Dawn, the two-friends story for business brands' long videos.
+export const templateFor = (ch, fmt) => (/dawn/i.test(ch?.name || '') ? 'dawn' : fmt === 'long' && /business|compan|dollar|startup|founder/i.test(`${ch?.name} ${ch?.niche}`) ? 'story' : fmt === 'long' ? 'long' : 'short');
+export const scenesFor = (ch, fmt, uid) => SCRIPT_TEMPLATES[templateFor(ch, fmt)].map(([n, d, vis]) => ({ id: uid('s_'), vo: '', placeholder: `${n}: ${d}`, visual: vis, sfx: 'none' }));

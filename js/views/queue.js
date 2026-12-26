@@ -9,7 +9,7 @@ import { signIn, tokenFor, uploadVideo, setThumbnail, addToPlaylist, uploadCapti
 import { exportVideo, srt, captionItemsOf } from '../export.js';
 import { buildProject } from '../autobuild.js';
 import { aiReady, draftScript } from '../ai.js';
-import { SCRIPT_TEMPLATES } from '../knowledge.js';
+import { SCRIPT_TEMPLATES, templateFor } from '../knowledge.js';
 import { go } from '../app.js';
 import { editPost, statusChip, isOpen } from './postedit.js';
 import { pmark } from './connect.js';
@@ -159,7 +159,7 @@ function log(el) {
 
 // ---------- autopilot ----------
 // The script shape for a brand: the daily recap for Dawn, the two-friends story for business brands' long videos.
-const tplKey = (ch, fmt) => (/dawn/i.test(ch.name) ? 'dawn' : fmt === 'long' && /business|compan|dollar|startup|founder/i.test(`${ch.name} ${ch.niche}`) ? 'story' : fmt);
+const tplKey = templateFor;
 // Unused ideas for a brand and format, best first: priority, then demand score.
 const ideasLeft = (ch, fmt) => S.ideas.filter((i) => i.channelId === ch.id && !i.used && (i.format || 'short') === fmt).sort((a, b) => ((b.priority || 0) * 1000 + (b.demand?.score || 0)) - ((a.priority || 0) * 1000 + (a.demand?.score || 0)));
 async function autopilot(main) {

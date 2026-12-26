@@ -1,7 +1,7 @@
 // Home: what to do today, setup progress, quick actions, every brand's schedule and the payout bar.
-import { esc, localDate, localDT, parseLocalDT } from '../util.js';
+import { esc, localDate, localDT, parseLocalDT, uid } from '../util.js';
 import { S, channelOf, STAGE_LABEL } from '../store.js';
-import { YPP, TIPS } from '../knowledge.js';
+import { YPP, TIPS, scenesFor } from '../knowledge.js';
 import { go } from '../app.js';
 const slotsOn = (ch, day, format) => (ch.slots?.[format === 'long' ? 'long' : 'short'] || []).map((hm) => { const [h, m] = hm.split(':').map(Number); const d = new Date(day); d.setHours(h, m, 0, 0); return d; });
 import { dueNow, allPosts } from '../platforms.js';
@@ -77,7 +77,8 @@ export async function render(main) {
 async function fill(chId, at, format) {
   const i = topIdea(chId, format); if (!i) return;
   const { save, newVideo } = await import('../store.js');
-  const v = newVideo({ channelId: chId, title: i.idea, keyword: i.keyword || '', angle: i.angle || '', format: i.format || format, stage: 'script', publishAt: at, notes: i.demand ? `Demand score ${i.demand.score} when checked.` : '' });
+  const v = newVideo({ channelId: chId, title: i.idea, keyword: i.keyword || '', angle: i.angle || '', format, stage: 'script', publishAt: at, notes: i.demand ? `Demand score ${i.demand.score} when checked.` : '' });
+  v.scenes = scenesFor(S.channels.find((c) => c.id === chId), format, uid);
   await save('videos', v); i.used = v.id; await save('ideas', i);
   go('writer', v.id);
 }
