@@ -63,6 +63,7 @@ export function lint(v) {
   const gaps = v.scenes.filter((s) => !s.screen && !s.country && s.visual !== 'chapter').length; if (gaps) out.push(['warn', `${gaps} scene${gaps > 1 ? 's have' : ' has'} no visual cue`]);
   if (v.scenes[0] && !/[?!]/.test(v.scenes[0].vo) && words(v.scenes[0].vo) > 30) out.push(['warn', 'Hook: open with a short claim or question']);
   if (v.scenes.some((s) => /\[check\]/i.test(s.vo))) out.push(['bad', 'Some facts are marked [check]: verify them in two sources']);
+  if (v.scenes.some((s) => /\[(year|date)\]/i.test(s.vo))) out.push(['bad', 'Fill in the [year] or [date] in your hook with the real one']);
   const ch = channelOf(v); const said = v.scenes.filter((s) => s.vo.trim()).length;
   if (/skin|beauty|makeup|ugc|cosmetic/i.test(`${ch?.niche || ''} ${ch?.name || ''}`)) {
     const claim = low.match(/\b(cures?|heals?|treats? (acne|eczema|rosacea)|guaranteed|clinically proven|permanent(ly)? remov\w*|miracle|anti-?aging cure)\b/);
@@ -219,8 +220,8 @@ function bind(main, v) {
   $('#hook').onclick = async () => {
     const topic = v.keyword || v.title || 'this';
     const biz = /^story/.test(templateFor(channelOf(v), v.format));
-    const opts = Object.entries(biz ? HOOKS_BIZ : HOOKS).flatMap(([k, arr]) => arr.map((h) => (biz ? 'A: ' : '') + h.replace(/\{topic\}/g, topic).replace(/\{Topic\}/g, topic[0].toUpperCase() + topic.slice(1)).replace('{n}', '5').replace('{year}', '1991').replace('{date}', 'the twenty sixth of December').replace('{a}', 'the borders').replace('{b}', 'the people')));
-    const pick = await modal({ title: 'Hooks', wide: true, body: `<p class="dim">Pick one, then make it yours. A claim or question before second 5, answered only at the end.</p>${opts.map((o, i) => `<div class="row" style="border-bottom:1px solid var(--line);padding:6px 0"><span style="flex:1">${esc(o)}</span><button class="sm" data-h="${i}">Use</button></div>`).join('')}`, actions: [{ label: 'Close', value: null }], onOpen: (w, close) => (w.onclick = (e) => { if (e.target.dataset.h != null) close(opts[+e.target.dataset.h]); }) });
+    const opts = Object.entries(biz ? HOOKS_BIZ : HOOKS).flatMap(([k, arr]) => arr.map((h) => (biz ? 'A: ' : '') + h.replace(/\{topic\}/g, topic).replace(/\{Topic\}/g, topic[0].toUpperCase() + topic.slice(1)).replace('{n}', '5').replace('{year}', '[year]').replace('{date}', '[date]').replace('{a}', 'the borders').replace('{b}', 'the people')));
+    const pick = await modal({ title: 'Hooks', wide: true, body: `<p class="dim">Pick one, then make it yours: fill any [year] or [date] with the real one. A claim or question before second 5, answered only at the end.</p>${opts.map((o, i) => `<div class="row" style="border-bottom:1px solid var(--line);padding:6px 0"><span style="flex:1">${esc(o)}</span><button class="sm" data-h="${i}">Use</button></div>`).join('')}`, actions: [{ label: 'Close', value: null }], onOpen: (w, close) => (w.onclick = (e) => { if (e.target.dataset.h != null) close(opts[+e.target.dataset.h]); }) });
     if (pick) { if (!v.scenes.length) v.scenes.push({ id: uid('s_'), vo: '', visual: 'text', sfx: 'none' }); v.scenes[0].vo = pick + (v.scenes[0].vo ? ' ' + v.scenes[0].vo : ''); await persist(); refresh(); }
   };
   $('#ai') && ($('#ai').onclick = async () => {
