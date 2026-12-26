@@ -15,10 +15,10 @@ export async function render(main) {
   <section id="g-how" hidden>
     <h2>A simple daily and weekly rhythm</h2><div class="card"><ol>
       <li><b>Once a week (Monday):</b> Trends and Research for new ideas, Check demand on the best ones, then Queue &gt; Plan the week.</li>
-      <li><b>Every day:</b> on Home, open today's videos. In the Writer: write the words (A: and B: lines for two voices), Make all voices, Build video, Make thumbnail.</li>
+      <li><b>Every day:</b> on Home, open today's videos and write the words in the Writer (A: and B: lines for two voices). Then Queue &gt; Ready to upload &gt; Make written videos makes the voices, videos and files for all of them at once. Add a thumbnail to each.</li>
       <li><b>Before posting:</b> watch the export once, then upload or post from the Queue. Nothing goes out until you press.</li>
       <li><b>For more reach:</b> on each long video, Make a Short from this.</li>
-      <li><b>Every few days:</b> Analytics &gt; Pull from YouTube, read the notes, and answer comments.</li>
+      <li><b>Every few days:</b> Analytics &gt; Pull from YouTube, read the notes, answer comments, and press Raise priority for the pillar that works best.</li>
     </ol></div>
     <h2>A two-friends video (Dollar by Dollar)</h2><div class="card"><ol>
       <li><b>Brands</b> > Edit > Two friends: names and pictures. Give each friend a name, then add a picture of each, or tick Use two simple drawn friends.</li>
