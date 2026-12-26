@@ -100,7 +100,7 @@ function draw(main, v) {
     <label class="fld">Stage<select id="stage">${STAGES.map((s) => `<option value="${s}" ${s === v.stage ? 'selected' : ''}>${STAGE_LABEL[s]}</option>`).join('')}</select></label>
     <label class="fld">Target keyword<input id="kw" value="${esc(v.keyword)}"></label>
     <label class="fld" style="grid-column:span 2">Angle (your own point of view)<input id="angle" value="${esc(v.angle)}"></label>
-    <label class="fld" style="grid-column:1/-1">Notes and sources<textarea id="vnotes" rows="${Math.min(10, 2 + (v.notes || '').split('\n').length)}" placeholder="Sources to check, AI angles, reminders">${esc(v.notes || '')}</textarea></label>
+    <label class="fld" style="grid-column:1/-1">Notes and sources<textarea id="vnotes" rows="${Math.min(10, 2 + (v.notes || '').split('\n').length)}" placeholder="Paste source links here: they go into the description. Also sources to check, AI angles, reminders">${esc(v.notes || '')}</textarea></label>
   </div></details>
   <div class="tabs" id="wtabs"><button data-t="script" class="on">Script</button><button data-t="pack">Titles and description</button>${hasYouTube(channelOf(v)) ? '<button data-t="upload">Upload settings</button>' : ''}<button data-t="posts">Where it goes${(v.posts || []).length ? ` (${v.posts.length})` : ''}</button><button data-t="check">Checklists</button></div>
   <section id="t-script">
@@ -333,7 +333,7 @@ export function buildDescription(v) {
     .replace('{question}', /^story/.test(templateFor(ch, v.format)) ? 'Which company should we break down next? Tell us in the comments.' : /map|geograph|atlas/i.test(`${ch?.name} ${ch?.niche}`) ? 'What should we map next? Tell us in the comments.' : 'What should we cover next? Tell us in the comments.')
     .replace(/^Credits: borders from Natural Earth \(public domain\); flags from flag-icons \(MIT\); /m, v.scenes.some((s) => s.country || s.visual === 'map') ? 'Credits: borders from Natural Earth (public domain); flags from flag-icons (MIT); ' : 'Credits: ')
     .replace('Chapters\n{chapters}\n\n', v.format === 'long' && chapters.length >= 3 ? `Chapters\n${chapters.join('\n')}\n\n` : '')
-    .replace('{sources}', (v.sources || []).join('; ') || 'add your sources here')
+    .replace('{sources}', (v.sources?.length ? v.sources : [...new Set((v.notes || '').match(/https?:\/\/[^\s)]+/g) || [])]).join('; ') || 'add your sources here')
     .replace('{voice}', v.scenes.some((s) => s.voiceBlobId) ? 'AI voice (Kokoro, Apache 2.0)' : 'my own voice')
     .replace('{hashtags}', tags.join(' ')) + (ch?.contact ? `\n\nBusiness: ${ch.contact}` : '');
 }
