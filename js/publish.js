@@ -9,6 +9,7 @@ export async function postNow(video, post) {
   const acc = accountById(post.accountId); if (!acc) return toast('That account was removed');
   const P = PLATFORMS[acc.platform] || PLATFORMS.other; const issues = checkPost(video, post);
   if (post.status === 'held') return toast('This post is on hold. Resume it first.');
+  if (post.status === 'posted') return toast('This post already went out. Make a new post to share it again.');
   if (post.status === 'cancelled') return toast('This post was cancelled. Restore it first.');
   if (acc.needsApproval && !post.approved) return askApproval(video, post, acc);
   const f = await fileForPost(video, post);
