@@ -308,3 +308,18 @@ label.row>input[type=checkbox],label.row>input[type=radio]{flex:none;margin-top:
 .fitem.on,.fitem:hover{background:var(--bg3)}
 .fitem .chip{flex:none;min-width:58px;justify-content:center}
 .fhint{padding:8px 14px;border-top:1px solid var(--line)}
+.wcard{display:flex;gap:12px;align-items:center;width:100%;text-align:left;justify-content:flex-start;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px;white-space:normal}
+.wcard:hover{border-color:var(--line2)}
+.wcard .sp{display:flex;flex-direction:column;gap:2px}
+.wcard .vfmt{flex:none;width:30px;height:46px;border:2px solid var(--line2);border-radius:6px;display:grid;place-items:center;font-size:9px;color:var(--dim)}
+.wcard .vfmt.long{width:46px;height:30px}
+.wcard .chip{flex:none}
+@media(max-width:700px){.st-top{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none}.st-top::-webkit-scrollbar{display:none}.st-top>*{flex:none}.st-top .pill{display:none}}
+.hotwords{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.hotwords .chip{cursor:pointer;min-height:0}
+@media(max-width:620px){
+  .kanban{grid-auto-columns:82%;scroll-snap-type:x mandatory}.kanban .col{scroll-snap-align:start}
+  .cal{grid-template-columns:1fr;overflow:visible}.cal .day{min-height:0}
+  .cal .day .slot.free{display:inline-block;margin-right:4px}
+}
+.cal .day>b{display:block;margin-bottom:2px}

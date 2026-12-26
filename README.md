@@ -84,6 +84,14 @@ Brands without a YouTube channel (like an Instagram page) are supported: untick 
 - **Record:** a teleprompter with camera, screen or voice recording; saved recordings can be added in the Studio.
 - **Approvals by email:** accounts marked "Ask me by email" (WhatsApp channels by default) get an email from your own Gmail with Approve and Reject links. Nothing posts until you approve, and then you post with one tap. WhatsApp has no official API for Channels, so the app never posts there by itself. Turn on the Gmail API in your Google project for this.
 
+## Trends, AI and add-ons (new)
+- **Trends**: what is taking off now. YouTube most popular by country and category (with a channel-average score), the fastest Shorts, risers in your niche over 7 days, what people search right now, Reddit hot posts, Wikipedia's most-read pages and the Hacker News front page. The words that show up most are one tap from a niche search. Make a video opens any item in the Writer. TikTok, Instagram and Google Trends open as links, because they have no free feed a web app may read.
+- **YouTube research without a key**: any YouTube sign-in made on Connect also powers research. An API key still works and lasts longer.
+- **AI & add-ons**: connect Claude, Gemini, OpenAI, Groq, OpenRouter, Mistral, DeepSeek, Together, xAI, Ollama or LM Studio on your computer, or any OpenAI-compatible service, with your own key. The first one writes; if it fails, the next takes over. Ask AI gives hooks, titles, scripts, captions, replies and Urdu translations with your brand's rules included.
+- **Automations**: webhooks to Zapier, Make, n8n, Pipedream or IFTTT when a video is exported, a post is approved, shared or goes live, or an idea is saved. Only titles, times, captions and status are sent.
+- **Find anything**: Ctrl+K or / on a computer, Find in the phone's More sheet.
+- **Editable posts after scheduling**: Queue > Other accounts. Edit the caption, time or file, approve, hold or cancel any post until it goes out.
+
 ## Security
 - No server: videos, keys and sign-ins live only in this browser. Sign-ins expire (about an hour; Instagram tokens 60 days and renew) and are never written to backups; API and AI keys are left out of backups.
 - A Content Security Policy limits scripts to this app, Google and Facebook sign-in, YouTube autocomplete and the jsDelivr fallbacks.

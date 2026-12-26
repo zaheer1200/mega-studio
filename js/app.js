@@ -107,6 +107,8 @@ async function boot() {
     // When a new version arrives, offer a reload instead of leaving the old one on screen.
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; const b = document.createElement('div'); b.className = 'update-bar'; b.innerHTML = 'Mega Studio was updated. <button class="sm pri">Reload</button>'; b.querySelector('button').onclick = () => location.reload(); document.body.appendChild(b); });
   }
+  // Ask the browser to keep this app's data even when the phone runs low on space.
+  try { navigator.storage?.persist?.(); } catch {}
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__install = e; });
   window.__S = S;
 }

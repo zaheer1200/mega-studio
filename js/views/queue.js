@@ -49,7 +49,7 @@ function calendar(el, main) {
   const days = [...Array(7)].map((_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
   const today = localDate();
   el.innerHTML = `<div class="row" style="margin-bottom:8px"><button id="pw">◀ Week</button><button id="tw">This week</button><button id="nw">Week ▶</button><span class="dim">${days[0].toLocaleDateString()} to ${days[6].toLocaleDateString()}</span></div>
-  <div class="cal">${days.map((d) => {
+  <div class="cal">${days.filter((d) => innerWidth > 620 || !days.some((x) => localDate(x) === today) || localDate(d) >= today).map((d) => {
     const ds = localDate(d); const items = [];
     for (const ch of S.channels.filter((c) => c.status !== 'paused')) for (const fmt of ['long', 'short']) for (const s of slotsOn(ch, d, fmt)) {
       const v = S.videos.find((x) => x.channelId === ch.id && x.publishAt && parseLocalDT(x.publishAt).getTime() === s.getTime());

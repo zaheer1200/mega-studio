@@ -28,7 +28,7 @@ export async function render(main, arg) {
 function list(main) {
   const vids = [...S.videos].sort((a, b) => (b.updated || 0) - (a.updated || 0));
   main.innerHTML = `<div class="view-head"><div><h1>Writer</h1><p class="dim">Scripts with scene-by-scene visuals, checked against your channel rules, then built into a video in one press.</p></div><span class="sp"></span><button class="pri" id="nv">New video</button><button id="paste">Paste a script</button></div>
-  ${vids.length ? `<table><thead><tr><th>Video</th><th>Channel</th><th>Stage</th><th>Length</th></tr></thead><tbody>${vids.map((v) => `<tr data-open="${v.id}" style="cursor:pointer"><td>${esc(v.title || '(untitled)')}</td><td>${esc(channelOf(v)?.name || '')}</td><td><span class="pill">${STAGE_LABEL[v.stage]}</span></td><td>${v.format === 'long' ? 'Long' : 'Short'} · ${fmtTime(v.scenes.reduce((s, sc) => s + sceneSeconds(sc, v.format), 0))}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No videos yet. Start one here or from an idea.</div>'}`;
+  ${vids.length ? `<div class="list">${vids.map((v) => `<button class="wcard" data-open="${v.id}"><span class="vfmt ${v.format === 'long' ? 'long' : ''}">${v.format === 'long' ? '16:9' : '9:16'}</span><span class="sp"><b>${esc(v.title || '(untitled)')}</b><span class="dim small">${esc(channelOf(v)?.name || '')} · ${fmtTime(v.scenes.reduce((s, sc) => s + sceneSeconds(sc, v.format), 0))} · ${v.scenes.length} scenes</span></span><span class="chip">${STAGE_LABEL[v.stage]}</span></button>`).join('')}</div>` : '<div class="empty">No videos yet. Start one here, from an idea, or from Trends.</div>'}`;
   main.onclick = (e) => { const tr = e.target.closest('[data-open]'); if (tr) go('writer', tr.dataset.open); };
   $('#nv').onclick = async () => { const v = newVideo({ title: '', stage: 'script' }); await save('videos', v); go('writer', v.id); };
   $('#paste').onclick = async () => {
@@ -106,7 +106,7 @@ function draw(main, v) {
     <datalist id="cn"></datalist>
     <div id="scenes">${v.scenes.map((s, i) => sceneRow(s, i, v)).join('') || '<div class="empty">No scenes yet. Pick a template, paste a script, or add a scene.</div>'}</div>
     <div class="row" style="margin:10px 0"><button id="addsc">+ Scene</button><button id="voices">Make all voices</button><span class="sp"></span><button class="pri" id="build">${v.projectId ? 'Rebuild video' : 'Build video'}</button>${v.projectId ? '<button id="open">Open in Studio</button>' : ''}</div>
-    <div class="card"><h3 style="margin-top:0">Checks</h3><ul class="lint">${L.map(([k, t]) => `<li style="color:${k === 'bad' ? '#ff8a80' : k === 'warn' ? 'var(--warn)' : 'var(--dim)'}">${esc(t)}</li>`).join('') || '<li style="color:var(--ok)">Nothing to fix.</li>'}</ul>${readHtml(v)}</div>
+    <div class="card"><h3 style="margin-top:0">Checks</h3><ul class="lint">${L.map(([k, t]) => `<li style="color:${k === 'bad' ? '#ff8a80' : k === 'warn' ? 'var(--warn)' : 'var(--dim)'}">${esc(t)}</li>`).join('') || (v.scenes.length ? '<li style="color:var(--ok)">Nothing to fix.</li>' : '<li style="color:var(--dim)">Add scenes, and the checks appear here.</li>')}</ul>${readHtml(v)}</div>
   </section>
   <section id="t-pack" hidden>${packTab(v)}</section>
   <section id="t-upload" hidden>${uploadTab(v)}</section>

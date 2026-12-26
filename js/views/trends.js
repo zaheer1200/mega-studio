@@ -2,7 +2,7 @@
 import { $, $$, esc, toast, uid } from '../util.js';
 import { S, save, newVideo, saveSettings } from '../store.js';
 import { hasKey, CATEGORIES } from '../youtube.js';
-import { COUNTRIES, nichePreset, ytPopular, ytRisers, wikiTop, redditHot, hnTop, searchesNow, LINKS } from '../trends.js';
+import { COUNTRIES, nichePreset, ytPopular, ytRisers, wikiTop, redditHot, hnTop, searchesNow, LINKS, hotWords } from '../trends.js';
 import { go } from '../app.js';
 
 const SOURCES = [
@@ -68,13 +68,16 @@ export async function render(main) {
   st.items = items;
   if (!items.length) { $('#tlist').innerHTML = `<div class="empty">Nothing here right now. ${st.src === 'shorts' ? 'Try the YouTube tab, or another category under Fine-tune.' : 'Try another topic or country.'}</div>`; return; }
   const max = Math.max(...items.map((i) => i.perDay || 0), 1);
-  $('#tlist').innerHTML = items.map((it, i) => `<div class="trow">
+  const words = hotWords(items);
+  const wordsHtml = words.length > 2 ? `<div class="hotwords"><span class="dim small">Words showing up most:</span>${words.map((w) => `<button class="chip" data-word="${esc(w)}">${esc(w)}</button>`).join('')}</div>` : '';
+  $('#tlist').innerHTML = wordsHtml + items.map((it, i) => `<div class="trow">
     ${it.thumb ? `<img src="${esc(it.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div class="tnum">${i + 1}</div>`}
     <div class="sp"><a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" class="ttl">${esc(it.title)}</a>
       <div class="dim small">${[it.by, it.views != null ? metric(it) : '', it.outlier ? `<b class="ok">${it.outlier.toFixed(1)}× channel average</b>` : '', it.when ? ago(it.when) : ''].filter(Boolean).map((x) => x.startsWith('<') ? x : esc(x)).join(' · ')}</div>
       ${it.perDay ? `<div class="heat"><span style="width:${Math.max(4, Math.round(100 * Math.sqrt(it.perDay / max)))}%"></span></div>` : ''}</div>
     <div class="tbtns"><button class="sm pri" data-make="${i}">Make a video</button><button class="sm ghost" data-idea="${i}">Save idea</button></div></div>`).join('');
   $('#tlist').onclick = async (e) => {
+    const w = e.target.dataset.word; if (w) { st.topic = w; st.src = 'rising'; render(main); return; }
     const m = e.target.dataset.make, d = e.target.dataset.idea; if (m == null && d == null) return;
     const it = st.items[+(m ?? d)]; const fmt = st.src === 'shorts' || it.short ? 'short' : (brand?.dailyLong ? 'long' : 'short');
     const src = SOURCES.find(([k]) => k === st.src)[1];

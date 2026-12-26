@@ -3,7 +3,7 @@
 // No key needed: Wikipedia's most-read pages, Reddit hot posts, Hacker News front page, Google/YouTube autocomplete.
 // TikTok, Instagram and Google Trends have no free feed a web app may read, so they open in a new tab instead.
 import { S } from './store.js';
-import { trending, breakouts, hasKey, suggest } from './youtube.js';
+import { trending, breakouts, hasKey, suggest, channelStats } from './youtube.js';
 
 const memo = new Map();
 async function cached(key, fn, mins = 15) {
@@ -36,7 +36,9 @@ export async function ytPopular(region, cat) {
     let list;
     try { list = await trending({ region, category: cat, max: 50 }); }
     catch (e) { if (cat && /category|not found|invalid/i.test(e.message)) list = await trending({ region, category: '', max: 50 }); else throw e; }
-    return list.map((v) => ({ src: 'youtube', id: v.id, title: v.title, by: v.channel, url: `https://youtu.be/${v.id}`, thumb: v.thumb, views: v.views, perDay: Math.round(v.views / ageDays(v.published)), short: v.secs > 0 && v.secs <= 61, when: v.published, tags: v.tags }));
+    let ch = new Map(); try { ch = await channelStats(list.map((v) => v.channelId)); } catch {}
+    return list.map((v) => { const c = ch.get(v.channelId) || {}; const avg = c.videos ? c.views / c.videos : 0;
+      return { src: 'youtube', id: v.id, title: v.title, by: v.channel, url: `https://youtu.be/${v.id}`, thumb: v.thumb, views: v.views, perDay: Math.round(v.views / ageDays(v.published)), outlier: avg ? v.views / avg : 0, subs: c.subs, short: v.secs > 0 && v.secs <= 61, when: v.published, tags: v.tags }; });
   });
 }
 
@@ -101,3 +103,14 @@ export const LINKS = (geo) => [
   ['YouTube Explore', 'https://www.youtube.com/feed/explore', 'YouTube\'s own trending lists.'],
   ['X (Twitter) Explore', 'https://x.com/explore/tabs/trending', 'What is trending on X.'],
 ];
+
+// The words that show up most in what is trending: a quick read of today's topics.
+const STOP = new Set('the a an and or of to in on for with is are was at by from this that how why what i you my your it its we our new vs official video full episode shorts short live part 2025 2026 2027'.split(' '));
+export function hotWords(items, n = 12) {
+  const count = new Map();
+  for (const it of items) {
+    const words = new Set([...(it.tags || []).map((t) => t.toLowerCase()), ...String(it.title).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/)]);
+    for (const w of words) if (w.length > 2 && !STOP.has(w) && !/^\d+$/.test(w)) count.set(w, (count.get(w) || 0) + 1);
+  }
+  return [...count].filter(([, c]) => c > 1).sort((a, b) => b[1] - a[1]).slice(0, n).map(([w]) => w);
+}
