@@ -317,7 +317,7 @@ export async function voiceFor(scenes, v) {
     for (const s of scenes) {
       $('#vt', wrap).textContent = `Scene ${++i} of ${scenes.length}`;
       const wav = await speakToWav(s.vo, voice, (v.format === 'long' ? 0.97 : 1.1) * (S.settings.voice.speed || 1), (p) => { if (p.status === 'progress' && p.file) { $('#vt', wrap).textContent = `Downloading the voice model: ${p.file} ${Math.round(p.progress || 0)}%`; } });
-      const id = uid('a_'); await blobSet(id, wav); s.voiceBlobId = id; s.voiceDur = await durationOf(wav); s.voiceStale = false;
+      const id = uid('a_'); await blobSet(id, wav); s.voiceBlobId = id; s.voiceDur = await durationOf(wav); s.voiceStale = false; s.voiceMarks = wav.marks || null;
       $('#vb', wrap).style.width = Math.round(i / scenes.length * 100) + '%';
     }
     if (v.stage === 'script') v.stage = 'voice';

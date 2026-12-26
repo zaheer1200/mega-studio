@@ -186,14 +186,16 @@ export async function speakToWav(text, voice = 'am_michael', speed = 1, onProgre
   const t = await loadVoice(onProgress);
   // Each speaker line keeps its own voice; inside a line, generate sentence by sentence (long text in one go loses quality).
   const lines = String(text).replace(/\*/g, '').replace(/\s*\[check\]/gi, '').split('\n').map((l) => { const m = SPEAKER.exec(l); return { who: m ? m[1].toUpperCase() : '', text: l.replace(SPEAKER, '') }; }).filter((l) => l.text.trim());
-  const bufs = []; let sr = 24000;
+  const bufs = []; let sr = 24000; const starts = [];
   for (const { who, text: line } of lines) {
+    starts.push(bufs.reduce((n, b) => n + b.length, 0));
     const parts = line.match(/[^.!?]+[.!?]*\s*/g) || [line];
     for (const s of parts) { if (!s.trim()) continue; const a = await t.generate(s.trim(), { voice: who === 'B' ? voice2 : voice, speed }); sr = a.sampling_rate; bufs.push(a.audio, new Float32Array(Math.round(sr * 0.12))); }
     if (who) bufs.push(new Float32Array(Math.round(sr * 0.15)));
   }
   const len = bufs.reduce((n, b) => n + b.length, 0); const all = new Float32Array(len); let o = 0; for (const b of bufs) { all.set(b, o); o += b.length; }
-  return floatToWav(all, sr);
+  // Where each line starts, in seconds, so two friends can be shown exactly while they talk.
+  const wav = floatToWav(all, sr); wav.marks = starts.map((n) => +(n / sr).toFixed(3)); return wav;
 }
 
 // ---------- browser voice for read-backs (not recorded into videos) ----------
