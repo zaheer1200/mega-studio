@@ -6,7 +6,7 @@ import { S, save, remove, byId, channelOf, newVideo, STAGES, STAGE_LABEL } from 
 import { SCRIPT_TEMPLATES, templateFor, HOOKS, TITLE_PATTERNS, AI_WORDS, BANNED_OPENERS, DESCRIPTION_TEMPLATE, ROLES } from '../knowledge.js';
 import { aiReady, draftScript, draftPackage } from '../ai.js';
 import { sceneSeconds, buildProject } from '../autobuild.js';
-import { speakToWav, durationOf, readAloud, stopReading, startRecording, stopRecording, isRecording, KOKORO_VOICES } from '../audio.js';
+import { speakToWav, secondVoice, durationOf, readAloud, stopReading, startRecording, stopRecording, isRecording, KOKORO_VOICES } from '../audio.js';
 import { blobSet, blobGet } from '../db.js';
 import { loadMap, countryNames, findCountry, fitCamera } from '../map.js';
 import { newProject, newClip } from '../engine.js';
@@ -272,7 +272,7 @@ export async function voiceFor(scenes, v) {
   if (!scenes.length) return toast('Every scene already has a voice');
   const ch = channelOf(v); const voice = ch?.voice || S.settings.voice.kokoroVoice;
   const wrap = document.createElement('div'); wrap.className = 'modal-wrap';
-  wrap.innerHTML = `<div class="modal"><h2>Making voices</h2><p class="dim">Voice: ${esc(KOKORO_VOICES[voice] || voice)}. The first time, the free voice model (about 90 MB) downloads once and is then kept on this device.</p><div class="bar" style="height:12px"><i id="vb" style="width:0%"></i></div><p id="vt" class="dim"></p></div>`;
+  wrap.innerHTML = `<div class="modal"><h2>Making voices</h2><p class="dim">Voice: ${esc(KOKORO_VOICES[voice] || voice)}${scenes.some((s) => /^\s*B\s*:/im.test(s.vo)) ? `, and ${esc(KOKORO_VOICES[secondVoice(voice)] || '')} for lines marked B:` : ''}. The first time, the free voice model (about 90 MB) downloads once and is then kept on this device.</p><div class="bar" style="height:12px"><i id="vb" style="width:0%"></i></div><p id="vt" class="dim"></p></div>`;
   document.body.appendChild(wrap);
   try {
     let i = 0;

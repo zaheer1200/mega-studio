@@ -170,7 +170,7 @@ export const SCRIPT_TEMPLATES = {
     ['Close', 'Join my WhatsApp channel English with Zaheer.', 'text'],
   ],
   story: [
-    ['Cold open', 'The most surprising number or moment in the story, said by one of the two friends.', 'counter'],
+    ['Cold open', 'The most surprising number or moment in the story. Start each line with A: or B: so each friend gets their own voice.', 'counter'],
     ['The question', 'The second friend asks what everyone wonders. Promise the answer by the end.', 'text'],
     ['Before', 'Who started it, where, with how little money.', 'chapter'],
     ['The problem', 'What was broken in the market that they saw.', 'chapter'],

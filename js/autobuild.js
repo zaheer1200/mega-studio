@@ -5,7 +5,7 @@
 import { newProject, newClip, makeCaptionItems } from './engine.js';
 import { fitCamera, findCountry, loadMap } from './map.js';
 import { S } from './store.js';
-import { words } from './util.js';
+import { words, spokenText } from './util.js';
 
 export function sceneSeconds(sc, format) {
   if (sc.voiceDur) return sc.voiceDur + 0.15;
@@ -76,11 +76,11 @@ export async function buildProject(video, channel, { captions = video.format !==
       else if (!sc.country) T('Sound effects').clips.push(newClip('sfx', p, { start: t0 + 0.05, dur: 0.3, sfx: i === 0 ? 'impact' : 'pop', gain: -9 }));
     }
     if (sc.sfx && sc.sfx !== 'none' && !['whoosh', 'pop'].includes(sc.sfx)) T('Sound effects').clips.push(newClip('sfx', p, { start: t0, dur: 1, sfx: sc.sfx, gain: -9 }));
-    if (sc.voiceBlobId) T('Voice').clips.push(newClip('voice', p, { start: t0, dur: sc.voiceDur, blobId: sc.voiceBlobId, name: `Voice ${i + 1}`, text: sc.vo }));
-    else if (sc.vo) T('Voice').clips.push(newClip('voice', p, { start: t0, dur: dur - 0.15, name: `Voice ${i + 1} (needs audio)`, text: sc.vo }));
+    if (sc.voiceBlobId) T('Voice').clips.push(newClip('voice', p, { start: t0, dur: sc.voiceDur, blobId: sc.voiceBlobId, name: `Voice ${i + 1}`, text: spokenText(sc.vo) }));
+    else if (sc.vo) T('Voice').clips.push(newClip('voice', p, { start: t0, dur: dur - 0.15, name: `Voice ${i + 1} (needs audio)`, text: spokenText(sc.vo) }));
   });
   if (captions) {
-    const items = []; video.scenes.forEach((sc, i) => { if (sc.vo) items.push(...makeCaptionItems(sc.vo, times[i].t0, times[i].t0 + (sc.voiceDur || times[i].dur - 0.15), 3)); });
+    const items = []; video.scenes.forEach((sc, i) => { if (sc.vo) items.push(...makeCaptionItems(spokenText(sc.vo), times[i].t0, times[i].t0 + (sc.voiceDur || times[i].dur - 0.15), 3)); });
     const c = newClip('captions', p, { start: 0, dur: total, name: 'Captions' }); c.cap.items = items; c.cap.font = 'Montserrat'; c.cap.hi = br.accent || '#ffd400'; c.cap.y = fmt === 'short' ? 0.7 : 0.86; c.cap.size = Math.round(m * (fmt === 'short' ? 0.07 : 0.05));
     T('Captions').clips.push(c);
   }

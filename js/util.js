@@ -87,3 +87,7 @@ export function pickFile(accept = '*/*', multiple = false) {
 }
 export function hexToRgb(h) { h = (h || '#000').replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h.slice(0, 6), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
 export function rgba(h, a) { const [r, g, b] = hexToRgb(h); return `rgba(${r},${g},${b},${a})`; }
+
+// Two-speaker scripts: a line that starts with "A:" or "B:" names its speaker. Captions and word counts use the words only.
+export const SPEAKER = /^\s*([AB])\s*:\s*/i;
+export const spokenText = (t) => String(t || '').split('\n').map((l) => l.replace(SPEAKER, '')).join(' ').replace(/\s+/g, ' ').trim();

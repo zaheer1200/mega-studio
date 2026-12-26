@@ -178,12 +178,20 @@ export async function loadVoice(onProgress, dtype = 'q8') {
   return tts;
 }
 export const voiceLoaded = () => !!tts;
-export async function speakToWav(text, voice = 'am_michael', speed = 1, onProgress) {
+// Lines that start with "A:" or "B:" are two speakers (the two-friends format): A uses the brand's voice, B a second voice.
+export { SPEAKER, spokenText } from './util.js';
+import { SPEAKER } from './util.js';
+export const secondVoice = (voice) => (voice === 'am_adam' ? 'am_michael' : /^b/.test(voice) ? 'bm_lewis' : 'am_adam');
+export async function speakToWav(text, voice = 'am_michael', speed = 1, onProgress, voice2 = secondVoice(voice)) {
   const t = await loadVoice(onProgress);
-  const parts = String(text).replace(/\*/g, '').match(/[^.!?]+[.!?]*\s*/g) || [text];
-  // generate sentence by sentence (long text in one go loses quality), then join with short pauses
+  // Each speaker line keeps its own voice; inside a line, generate sentence by sentence (long text in one go loses quality).
+  const lines = String(text).replace(/\*/g, '').split('\n').map((l) => { const m = SPEAKER.exec(l); return { who: m ? m[1].toUpperCase() : '', text: l.replace(SPEAKER, '') }; }).filter((l) => l.text.trim());
   const bufs = []; let sr = 24000;
-  for (const s of parts) { if (!s.trim()) continue; const a = await t.generate(s.trim(), { voice, speed }); sr = a.sampling_rate; bufs.push(a.audio, new Float32Array(Math.round(sr * 0.12))); }
+  for (const { who, text: line } of lines) {
+    const parts = line.match(/[^.!?]+[.!?]*\s*/g) || [line];
+    for (const s of parts) { if (!s.trim()) continue; const a = await t.generate(s.trim(), { voice: who === 'B' ? voice2 : voice, speed }); sr = a.sampling_rate; bufs.push(a.audio, new Float32Array(Math.round(sr * 0.12))); }
+    if (who) bufs.push(new Float32Array(Math.round(sr * 0.15)));
+  }
   const len = bufs.reduce((n, b) => n + b.length, 0); const all = new Float32Array(len); let o = 0; for (const b of bufs) { all.set(b, o); o += b.length; }
   return floatToWav(all, sr);
 }
