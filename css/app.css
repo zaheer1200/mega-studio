@@ -296,3 +296,15 @@ details.menu>summary::-webkit-details-marker{display:none}
 .vdetails[open]>summary::before{content:'▾ '}
 label.row{flex-wrap:nowrap}
 label.row>input[type=checkbox],label.row>input[type=radio]{flex:none;margin-top:3px;width:auto;min-height:0}
+/* Find anything */
+.findbtn{border:1px solid var(--line);border-radius:10px;margin:4px 8px 10px!important;color:var(--dim)!important}
+.findbtn kbd{margin-left:auto;font:11px Inter,sans-serif;color:var(--mute);border:1px solid var(--line2);border-radius:5px;padding:1px 5px}
+.finder-wrap{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:200;display:flex;justify-content:center;align-items:flex-start;padding:10vh 12px 0;backdrop-filter:blur(3px)}
+.finder{width:min(620px,100%);background:var(--bg2);border:1px solid var(--line2);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.5);overflow:hidden}
+.finder input{border:0;border-bottom:1px solid var(--line);border-radius:0;font-size:17px;padding:16px;background:transparent;width:100%}
+.finder input:focus{outline:none}
+.fres{max-height:52vh;overflow:auto;padding:6px}
+.fitem{display:flex;gap:10px;align-items:center;width:100%;justify-content:flex-start;text-align:left;background:none;border:0;border-radius:10px;white-space:normal}
+.fitem.on,.fitem:hover{background:var(--bg3)}
+.fitem .chip{flex:none;min-width:58px;justify-content:center}
+.fhint{padding:8px 14px;border-top:1px solid var(--line)}

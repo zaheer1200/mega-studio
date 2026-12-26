@@ -18,6 +18,7 @@ import { editPost, statusChip } from './postedit.js';
 import { seoScore, suggestTags, readability, snippets, saveSnippets } from '../seo.js';
 
 export async function render(main, arg) {
+  if (arg === 'new') { const nv = newVideo({ stage: 'idea' }); await save('videos', nv); location.replace('#writer-' + nv.id); return; }
   const v = arg && byId('videos', arg);
   if (!v) return list(main);
   loadMap().then(() => { const dl = $('#cn'); if (dl && !dl.options.length) dl.innerHTML = countryNames().map((n) => `<option value="${esc(n)}">`).join(''); }).catch(() => {});

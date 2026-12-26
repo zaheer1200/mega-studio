@@ -6,6 +6,7 @@ import { finishSignIn } from './oauth.js';
 const ICON = {
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   channels: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
+  find: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
   tools: '<path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/><path d="M19 15l.8 1.9 1.9.8-1.9.8L19 20l-.8-1.9-1.9-.8 1.9-.8z"/>',
   trends: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
   research: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
@@ -51,16 +52,19 @@ const ico = (r) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const link = (r, cls = '') => `<a href="#${r}" data-r="${r}" class="${cls}">${ico(r)}<span>${LABEL[r] || r}</span></a>`;
 function drawNav() {
   const setupLeft = !S.settings.setupDone;
-  $('#nav').innerHTML = `<div class="brand"><i>▶</i>Mega Studio</div>
+  $('#nav').innerHTML = `<div class="brand"><i>▶</i>Mega Studio</div><a href="#" class="desk findbtn" id="findBtn">${ico('find')}<span>Find anything</span><kbd>Ctrl K</kbd></a>
     ${GROUPS.map(([g, rs]) => `${g ? `<div class="ngroup">${g}</div>` : ''}${rs.map((r) => link(r, PHONE.includes(r) ? 'ph' : 'desk')).join('')}`).join('')}
     <div class="sp desk"></div>${setupLeft ? `<a href="#setup" data-r="setup" class="desk setup-cta">${ico('setup')}<span>Finish setup</span></a>` : ''}${link('settings', 'desk')}
     <a href="#" class="ph" id="moreBtn" data-r="more">${ico('more')}<span>More</span></a>`;
   $('#moreBtn').onclick = (e) => { e.preventDefault(); openMore(); };
+  $('#findBtn').onclick = (e) => { e.preventDefault(); find(); };
 }
+function find() { import('./finder.js').then((m) => m.openFinder(ROUTES, go)); }
+addEventListener('keydown', (e) => { const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable; if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing)) { e.preventDefault(); find(); } });
 function openMore() {
   const w = document.createElement('div'); w.className = 'sheet-wrap';
-  w.innerHTML = `<div class="sheet" role="dialog" aria-label="All screens"><div class="grab"></div><div class="sheet-grid">${[...ROUTES.map(([r]) => r).filter((r) => !PHONE.includes(r)), ...(S.settings.setupDone ? [] : ['setup'])].map((r) => `<a href="#${r}">${ico(r)}<span>${r === 'setup' ? 'Finish setup' : LABEL[r]}</span></a>`).join('')}</div></div>`;
-  w.onclick = (e) => { if (e.target === w || e.target.closest('a')) w.remove(); };
+  w.innerHTML = `<div class="sheet" role="dialog" aria-label="All screens"><div class="grab"></div><div class="sheet-grid"><a href="#" data-find="1">${ico('find')}<span>Find</span></a>${[...ROUTES.map(([r]) => r).filter((r) => !PHONE.includes(r)), ...(S.settings.setupDone ? [] : ['setup'])].map((r) => `<a href="#${r}">${ico(r)}<span>${r === 'setup' ? 'Finish setup' : LABEL[r]}</span></a>`).join('')}</div></div>`;
+  w.onclick = (e) => { if (e.target.closest('[data-find]')) { e.preventDefault(); w.remove(); find(); return; } if (e.target === w || e.target.closest('a')) w.remove(); };
   document.body.appendChild(w);
 }
 let current;
