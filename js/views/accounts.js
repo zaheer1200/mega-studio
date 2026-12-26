@@ -4,7 +4,8 @@
 import { $, esc, toast, modal, confirmBox } from '../util.js';
 import { S, save, remove, byId, newChannel, newAccount } from '../store.js';
 import { PLATFORMS, CUT_LABEL, brandAccounts, effectiveRoutes, accountById } from '../platforms.js';
-import { edit as editBrand, addBrand } from './channels.js';
+// The brand editor (and the video engine it uses for fonts) loads only when it is opened.
+const brands = () => import('./channels.js');
 import { pmark } from './connect.js';
 import { signInRedirect } from '../youtube.js';
 import { metaTargets, metaSignedIn, igTokenDaysLeft } from '../meta.js';
@@ -26,10 +27,10 @@ export async function render(main) {
   <details class="card"><summary><b>What each platform takes, and how the app posts there</b></summary>
   <div class="scroll"><table><thead><tr><th>Platform</th><th>Longest video</th><th>Caption</th><th>How it posts</th></tr></thead><tbody>${Object.entries(PLATFORMS).filter(([k]) => k !== 'other').map(([k, p]) => `<tr><td>${badge(k)}</td><td>${Object.entries(p.maxSec).map(([f, s]) => `${f}: ${s >= 3600 ? Math.round(s / 3600) + ' h' : s >= 60 ? Math.round(s / 60) + ' min' : s + ' s'}`).join('<br>')}</td><td>${p.caption.toLocaleString()} characters</td><td style="font-size:13px">${esc(p.how)}</td></tr>`).join('')}</tbody></table></div>
   <p class="dim" style="font-size:13px">Limits from each platform's developer documentation, read 26 Dec 2026. The platform has the final word.</p></details>`;
-  $('#addBrand').onclick = () => addBrand(main, render);
+  $('#addBrand').onclick = async () => (await brands()).addBrand(main, render);
   main.onclick = async (e) => {
     const d = e.target.dataset;
-    if (d.editb) editBrand(byId('channels', d.editb), main, render);
+    if (d.editb) brands().then((m) => m.edit(byId('channels', d.editb), main, render));
     if (d.adda) editAccount(newAccount({ brandId: d.adda }), main, true);
     if (d.edita) editAccount(byId('accounts', d.edita), main);
     if (d.routes) editRoutes(byId('channels', d.routes), main);
