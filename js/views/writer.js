@@ -109,7 +109,7 @@ function draw(main, v) {
     </div>
     <datalist id="cn"></datalist>
     <div id="scenes">${v.scenes.map((s, i) => sceneRow(s, i, v)).join('') || '<div class="empty">No scenes yet. Pick a template, paste a script, or add a scene.</div>'}</div>
-    <div class="row" style="margin:10px 0"><button id="addsc">+ Scene</button><button id="voices">Make all voices</button>${v.format === 'long' && v.scenes.filter((x) => x.vo).length >= 3 ? '<button id="toshort" title="A Short with the hook, one surprise and a line that points to this video">Make a Short from this</button>' : ''}<span class="sp"></span><button class="pri" id="build">${v.projectId ? 'Rebuild video' : 'Build video'}</button>${v.projectId ? '<button id="open">Open in Studio</button>' : ''}</div>
+    <div class="row" style="margin:10px 0"><button id="addsc">+ Scene</button><button id="voices">Make all voices</button>${v.scenes.some((x) => /^\s*A\s*:/im.test(x.vo) && /^\s*B\s*:/im.test(x.vo)) ? '<button id="splitab" title="Each A: or B: line becomes its own scene, so each friend shows while they talk">One scene per speaker line</button>' : ''}${v.format === 'long' && v.scenes.filter((x) => x.vo).length >= 3 ? '<button id="toshort" title="A Short with the hook, one surprise and a line that points to this video">Make a Short from this</button>' : ''}<span class="sp"></span><button class="pri" id="build">${v.projectId ? 'Rebuild video' : 'Build video'}</button>${v.projectId ? '<button id="open">Open in Studio</button>' : ''}</div>
     <div class="card"><h3 style="margin-top:0">Checks</h3><ul class="lint">${L.map(([k, t]) => `<li style="color:${k === 'bad' ? '#ff8a80' : k === 'warn' ? 'var(--warn)' : 'var(--dim)'}">${esc(t)}</li>`).join('') || (v.scenes.length ? '<li style="color:var(--ok)">Nothing to fix.</li>' : '<li style="color:var(--dim)">Add scenes, and the checks appear here.</li>')}</ul>${readHtml(v)}</div>
   </section>
   <section id="t-pack" hidden>${packTab(v)}</section>
@@ -235,6 +235,17 @@ function bind(main, v) {
   // package tab
   main.addEventListener('click', async (e) => { const t = e.target.dataset.usetitle; if (t) { v.title = t; await persist(); $('#title').value = t; toast('Title set'); } });
   $('#aipack').onclick = async () => { try { const r = await draftPackage(v, channelOf(v)); v.titles = r.titles; v.description = r.description; v.tags = (r.tags || []).join(', '); v.pinned = r.pinned; v.thumbBrief = r.thumb; await persist(); refresh(); $$('#wtabs button')[1].click(); } catch (er) { toast('AI failed: ' + er.message, 6000); } };
+  $('#splitab') && ($('#splitab').onclick = async () => {
+    const out = [];
+    for (const sc of v.scenes) {
+      const lines = sc.vo.split('\n').filter((l) => l.trim());
+      if (!(lines.length > 1 && lines.some((l) => /^\s*A\s*:/i.test(l)) && lines.some((l) => /^\s*B\s*:/i.test(l)))) { out.push(sc); continue; }
+      // Lines without a label stay with the speaker before them.
+      const groups = []; for (const l of lines) { if (/^\s*[AB]\s*:/i.test(l) || !groups.length) groups.push([l]); else groups[groups.length - 1].push(l); }
+      groups.forEach((g, k) => out.push(k === 0 ? { ...sc, vo: g.join('\n'), voiceBlobId: '', voiceDur: 0, voiceStale: true } : { id: uid('s_'), vo: g.join('\n'), visual: sc.visual === 'chapter' ? 'text' : sc.visual, screen: '', sfx: 'none', country: sc.country || '', country2: '' }));
+    }
+    const added = out.length - v.scenes.length; v.scenes = out; await persist(); refresh(); toast(`${added} scene${added === 1 ? '' : 's'} added: one per speaker line. Make the voices again for these scenes.`, 6000);
+  });
   // A Short cut from this long video: its hook, its biggest surprise and a closing line that points to the full video.
   $('#toshort') && ($('#toshort').onclick = async () => {
     const said = v.scenes.filter((x) => x.vo);

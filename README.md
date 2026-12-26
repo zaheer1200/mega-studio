@@ -99,6 +99,7 @@ Brands without a YouTube channel (like an Instagram page) are supported: untick 
 - **Two voices**: in a script, start lines with A: or B: and each friend gets a voice (B uses a second voice). The labels never show in captions.
 - **Make a Short from this**: in the Writer, a long video with a script makes a Short draft from its hook, its biggest surprise and a line pointing to the full video.
 - **Reminders**: while the app is open, a planned post's time brings a reminder; allow device notices in Settings > Reminders to see it from another tab or app.
+- **Two-friends pictures**: Brands > Edit > Two-friends pictures takes a picture of friend A and friend B. In the Writer, One scene per speaker line splits A:/B: exchanges, and Build video shows each friend while they talk.
 - **Look**: pick the accent colour in Settings.
 - **Find anything**: Ctrl+K or / on a computer, Find in the phone's More sheet.
 - **Editable posts after scheduling**: Queue > Other accounts. Edit the caption, time or file, approve, hold or cancel any post until it goes out.
