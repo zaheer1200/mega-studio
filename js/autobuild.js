@@ -79,7 +79,7 @@ export async function buildProject(video, channel, { captions = video.format !==
     }
     if (sc.sfx && sc.sfx !== 'none' && !['whoosh', 'pop'].includes(sc.sfx)) T('Sound effects').clips.push(newClip('sfx', p, { start: t0, dur: 1, sfx: sc.sfx, gain: -9 }));
     const who = (/^\s*([AB])\s*:/i.exec(sc.vo || '') || [])[1]?.toUpperCase();
-    if (who && pics[who]) { T('Media').clips.push(newClip('image', p, { start: t0, dur, name: `Friend ${who}`, blobId: pics[who], fit: 'contain', props: fmt === 'short' ? { x: W * (who === 'A' ? 0.28 : 0.72), y: H * 0.5, scale: 0.5 } : { x: W * (who === 'A' ? 0.15 : 0.85), y: H * 0.66, scale: 0.6 }, anim: { in: { type: 'pop', dur: 0.25 }, out: { type: 'fade', dur: 0.15 } } })); }
+    if (who && pics[who]) { T('Media').clips.push(newClip('image', p, { start: t0, dur, name: `Friend ${who}`, blobId: pics[who], fit: 'contain', props: fmt === 'short' ? { x: W * (who === 'A' ? 0.28 : 0.72), y: H * 0.46, scale: 0.5 } : { x: W * (who === 'A' ? 0.15 : 0.85), y: H * 0.66, scale: 0.6 }, anim: { in: { type: 'pop', dur: 0.25 }, out: { type: 'fade', dur: 0.15 } } })); }
     if (sc.voiceBlobId) T('Voice').clips.push(newClip('voice', p, { start: t0, dur: sc.voiceDur, blobId: sc.voiceBlobId, name: `Voice ${i + 1}`, text: spokenText(sc.vo) }));
     else if (sc.vo) T('Voice').clips.push(newClip('voice', p, { start: t0, dur: dur - 0.15, name: `Voice ${i + 1} (needs audio)`, text: spokenText(sc.vo) }));
   });
