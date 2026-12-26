@@ -20,9 +20,11 @@ export async function render(main) {
   };
 }
 // For brands with a US audience: when the US afternoon falls in this device's time, since posting times are this device's time.
+// This device's HH:MM for an hour in New York today.
+function nyHour(h, zone = 'America/New_York') { try { for (let k = 0; k < 24; k++) { const d = new Date(); d.setHours(k, 0, 0, 0); if (+d.toLocaleString('en-US', { timeZone: zone, hour: 'numeric', hourCycle: 'h23' }) === h) return d.toTimeString().slice(0, 5); } } catch { /* no time zone data */ } return ''; }
 function usHint(c) {
   if (!/\bUS\b|USA|United States/i.test(c.audience || '')) return '';
-  try { const here = (zone, h) => { for (let k = 0; k < 24; k++) { const d = new Date(); d.setHours(k, 0, 0, 0); if (+d.toLocaleString('en-US', { timeZone: zone, hour: 'numeric', hourCycle: 'h23' }) === h) return d.toTimeString().slice(0, 5); } return ''; };
+  try { const here = (zone, h) => nyHour(h, zone);
     const ny = here('America/New_York', 14), la = here('America/Los_Angeles', 14); if (!ny) return '';
     return `<p class="dim small" style="grid-column:1/-1;margin:-4px 0 6px">Times are this device's time. 2 PM in New York is ${ny} here${la ? `, and 2 PM in Los Angeles is ${la}` : ''}; YouTube posts at the time you set even while you sleep.</p>`; } catch { return ''; }
 }
@@ -62,8 +64,10 @@ export async function edit(c, main, after) {
 export async function addBrand(main, after) {
   const k = await modal({ title: 'What kind of brand?', body: `<div class="list">${STARTS.map(([key, label, d]) => `<button class="litem" data-k="${key}"><div class="sp"><b>${esc(label)}</b><small>${esc(d.niche || 'Start empty and fill everything in yourself.')}</small></div></button>`).join('')}</div>`,
     actions: [{ label: 'Cancel', value: null }], onOpen: (w, close) => w.querySelector('.list').addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) close(b.dataset.k); }) });
-  if (!k) return; const [, label, d] = STARTS.find(([key]) => key === k);
-  return edit(newChannel({ ...structuredClone(d), name: k === 'blank' ? '' : label, isNew: true }), main, after);
+  if (!k) return; const [, label, d] = STARTS.find(([key]) => key === k); const start = structuredClone(d);
+  // Starters for a US audience post in the US afternoon and evening, turned into this device's time.
+  if (/\bUS\b/.test(start.audience || '') && start.slots) { const L = (h) => nyHour(h); const long = start.slots.long?.length ? [L(14)] : []; const short = (start.slots.short || []).map((_, i) => L([12, 18, 20][i] || 12)); if (long.every(Boolean) && short.every(Boolean)) start.slots = { long, short }; }
+  return edit(newChannel({ ...start, name: k === 'blank' ? '' : label, isNew: true }), main, after);
 }
 // Starting points for a new brand. Every field can be changed afterwards.
 const STARTS = [
