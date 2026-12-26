@@ -117,6 +117,13 @@ function calendar(el, main) {
     else { const x = byId('videos', pick); x.publishAt = at; await save('videos', x); render(main); }
   };
 }
+// A draft thumbnail from the brand's template, so a made video can go out; change it any time in Thumbnails.
+async function draftThumb(v, say) {
+  if (v.thumbBlobId) return;
+  try { const { thumbProject } = await import('./writer.js'); const { exportStill } = await import('../export.js'); const tp = (v.thumbProjectId && byId('projects', v.thumbProjectId)) || await thumbProject(v);
+    const tb = await exportStill(tp, 0, { maxBytes: 2 * 1024 * 1024 }); const tid = uid('th_'); await blobSet(tid, tb); tp.thumbBlobId = tid; await save('projects', tp); v.thumbBlobId = tid; v.stage = 'ready'; await save('videos', v); say('  draft thumbnail made (change it in Thumbnails)');
+  } catch (e) { say('  thumbnail: make one in Thumbnails (' + e.message + ')'); }
+}
 // Videos whose every scene has words, with no unchecked facts, that have not been made into a file yet.
 const writtenNotMade = () => S.videos.filter((v) => ['script', 'voice', 'edit'].includes(v.stage) && !v.exportBlobId && v.scenes.length && v.scenes.every((x) => (x.vo || '').trim()) && !v.scenes.some((x) => /\[(check|year|date)\]/i.test(x.vo)));
 async function finishWritten(main) {
@@ -129,9 +136,7 @@ async function finishWritten(main) {
       const p = await buildProject(v, ch); await save('projects', p); v.projectId = p.id; say('  video built');
       const res = await exportVideo(p, { onProgress: (e) => ($('#fb', wrap).style.width = Math.round((k + e.p) / list.length * 100) + '%') });
       const id = uid('x_'); await blobSet(id, res.blob); v.exportBlobId = id; v.exportMeta = { size: res.blob.size, ext: res.ext, container: res.container, vcodec: res.vcodec, acodec: res.acodec, w: res.w, h: res.h, dur: res.dur, at: Date.now() }; v.stage = 'thumbnail'; await save('videos', v); say(`  file ready (${fmtBytes(res.blob.size)})`);
-      // A draft thumbnail from the brand's template, so the video can go out; change it any time in Thumbnails.
-      if (!v.thumbBlobId) { try { const { thumbProject } = await import('./writer.js'); const { exportStill } = await import('../export.js'); const tp = v.thumbProjectId && byId('projects', v.thumbProjectId) || await thumbProject(v);
-        const tb = await exportStill(tp, 0, { maxBytes: 2 * 1024 * 1024 }); const tid = uid('th_'); await blobSet(tid, tb); tp.thumbBlobId = tid; await save('projects', tp); v.thumbBlobId = tid; v.stage = 'ready'; await save('videos', v); say('  draft thumbnail made (change it in Thumbnails)'); } catch (e) { say('  thumbnail: make one in Thumbnails (' + e.message + ')'); } }
+      await draftThumb(v, say);
     } catch (e) { say('  stopped: ' + e.message); }
     k++; $('#fb', wrap).style.width = Math.round(k / list.length * 100) + '%'; }
   say('Done. Watch each one and check its thumbnail, then upload from here.');
@@ -261,6 +266,7 @@ async function autopilot(main) {
         const p = await buildProject(v, ch); await save('projects', p); v.projectId = p.id; say('  video built');
         const res = await exportVideo(p, { onProgress: (e) => ($('#ab', wrap).style.width = Math.round((k + e.p) / plan.length * 100) + '%') });
         const id = uid('x_'); await blobSet(id, res.blob); v.exportBlobId = id; v.exportMeta = { size: res.blob.size, ext: res.ext, container: res.container, vcodec: res.vcodec, acodec: res.acodec, w: res.w, h: res.h, dur: res.dur, at: Date.now() }; v.stage = 'thumbnail'; say(`  exported ${fmtBytes(res.blob.size)}`);
+        await save('videos', v); await draftThumb(v, say);
       } else {
         const tpl = SCRIPT_TEMPLATES[tplKey(ch, fmt)]; v.scenes = tpl.map(([n, d, vis]) => ({ id: uid('s_'), vo: '', placeholder: `${n}: ${d}`, visual: vis, sfx: 'none' })); say('  template ready for your words');
       }
