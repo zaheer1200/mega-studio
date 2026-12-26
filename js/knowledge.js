@@ -231,7 +231,7 @@ Chapters
 {chapters}
 
 Sources: {sources}
-Credits: borders from Natural Earth (public domain); flags from flag-icons (MIT); narrator voice {voice}; sound effects made for this video. No music.
+Credits: borders from Natural Earth (public domain); flags from flag-icons (MIT); voice: {voice}; sound effects made for this video. No music.
 
 {hashtags}`;
 

@@ -327,11 +327,12 @@ export async function voiceFor(scenes, v) {
 export function buildDescription(v) {
   const ch = channelOf(v); let t = 0; const chapters = [];
   v.scenes.forEach((s, i) => { if (i === 0 || s.visual === 'chapter') chapters.push(`${fmtTime(t)} ${s.visual === 'chapter' ? (s.screen || s.title || 'Chapter') : 'Intro'}`); t += sceneSeconds(s, v.format); });
-  const first = v.scenes[0]?.vo || ''; const hook = (v.angle ? `${first.split(/(?<=[.!?])\s/)[0]} ${v.angle}.` : first.split(/(?<=[.!?])\s/).slice(0, 2).join(' ')).trim();
+  const first = spokenText(v.scenes[0]?.vo || ''); const hook = (v.angle ? `${first.split(/(?<=[.!?])\s/)[0]} ${v.angle}.` : first.split(/(?<=[.!?])\s/).slice(0, 2).join(' ')).trim();
   const tags = (v.keyword || v.title || '').toLowerCase().split(/\s+/).filter((w) => w.length > 3).slice(0, 3).map((w) => '#' + w.replace(/[^a-z0-9]/g, ''));
   return DESCRIPTION_TEMPLATE.replace('{hook}', hook || v.title)
-    .replace('{question}', 'What should we map next? Tell us in the comments.')
-    .replace('{chapters}', v.format === 'long' && chapters.length >= 3 ? chapters.join('\n') : '(chapters appear for long videos with 3 or more chapter scenes)')
+    .replace('{question}', /^story/.test(templateFor(ch, v.format)) ? 'Which company should we break down next? Tell us in the comments.' : /map|geograph|atlas/i.test(`${ch?.name} ${ch?.niche}`) ? 'What should we map next? Tell us in the comments.' : 'What should we cover next? Tell us in the comments.')
+    .replace(/^Credits: borders from Natural Earth \(public domain\); flags from flag-icons \(MIT\); /m, v.scenes.some((s) => s.country || s.visual === 'map') ? 'Credits: borders from Natural Earth (public domain); flags from flag-icons (MIT); ' : 'Credits: ')
+    .replace('Chapters\n{chapters}\n\n', v.format === 'long' && chapters.length >= 3 ? `Chapters\n${chapters.join('\n')}\n\n` : '')
     .replace('{sources}', (v.sources || []).join('; ') || 'add your sources here')
     .replace('{voice}', v.scenes.some((s) => s.voiceBlobId) ? 'AI voice (Kokoro, Apache 2.0)' : 'my own voice')
     .replace('{hashtags}', tags.join(' ')) + (ch?.contact ? `\n\nBusiness: ${ch.contact}` : '');
