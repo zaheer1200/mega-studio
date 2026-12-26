@@ -131,6 +131,18 @@ export const HOOKS = {
   contrast: ['{topic} is tiny. Its story is not.', 'Everyone looks at {a}. The real story is {b}.'],
 };
 
+// Business-story hooks and titles (Dollar by Dollar style): only {topic}, so no invented dates or numbers.
+export const HOOKS_BIZ = {
+  money: ['{Topic} makes most of its money from something you never see.', '{Topic} loses money on purpose. And it works.', 'One decision made {topic} worth billions.'],
+  question: ['How does {topic} actually make money?', 'Why is {topic} so cheap, and who pays for it?', 'Why did {topic} almost go bankrupt?'],
+  story: ['It started in one small place, with almost no money.', 'Everyone said {topic} would fail. They were wrong.', 'The founders of {topic} made one strange bet.'],
+  contrast: ['You think {topic} sells products. It sells something else.', '{Topic} looks simple. The business behind it is not.'],
+};
+export const TITLE_PATTERNS_BIZ = [
+  'How {K} Really Makes Money', 'The Genius Business Model of {K}', 'Why {K} Is So Cheap', 'How {K} Became a Billion-Dollar Company',
+  'The Rise and Fall of {K}', 'Why {K} Almost Went Bankrupt', 'The Secret Behind {K}', '{K}: The Business Nobody Explains',
+  'Why {K} Loses Money on Purpose', 'How {K} Beat Everyone', 'The Real Reason {K} Works', 'What Happened to {K}?',
+];
 export const TITLE_PATTERNS = [
   'Why {K} Looks Like This', 'How {K} Really Happened', 'The Day {K} Changed Forever', '{K} Explained in {n} Minutes',
   'What If {K} Never Happened?', 'The Strange Story of {K}', '{K}: The Map Nobody Shows You', 'Why Nobody Talks About {K}',

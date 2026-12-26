@@ -3,7 +3,7 @@
 // (titles, description with chapters, tags, thumbnail).
 import { $, $$, esc, uid, toast, modal, words, spokenText, fmtTime, copyText, confirmBox, parseLocalDT, localDT } from '../util.js';
 import { S, save, remove, byId, channelOf, newVideo, STAGES, STAGE_LABEL } from '../store.js';
-import { SCRIPT_TEMPLATES, templateFor, HOOKS, TITLE_PATTERNS, AI_WORDS, BANNED_OPENERS, DESCRIPTION_TEMPLATE, ROLES } from '../knowledge.js';
+import { SCRIPT_TEMPLATES, templateFor, HOOKS, TITLE_PATTERNS, HOOKS_BIZ, TITLE_PATTERNS_BIZ, AI_WORDS, BANNED_OPENERS, DESCRIPTION_TEMPLATE, ROLES } from '../knowledge.js';
 import { aiReady, draftScript, draftPackage } from '../ai.js';
 import { sceneSeconds, buildProject } from '../autobuild.js';
 import { speakToWav, secondVoice, durationOf, readAloud, stopReading, startRecording, stopRecording, isRecording, KOKORO_VOICES } from '../audio.js';
@@ -137,7 +137,7 @@ function sceneRow(s, i, v) {
 }
 function packTab(v) {
   const ch = channelOf(v); const kw = v.keyword || v.title || 'this';
-  const gen = TITLE_PATTERNS.map((p) => p.replace('{K}', kw.replace(/\b\w/g, (c) => c.toUpperCase())).replace('{n}', v.format === 'long' ? '8' : '60'));
+  const gen = (/^story/.test(templateFor(ch, v.format)) ? TITLE_PATTERNS_BIZ : TITLE_PATTERNS).map((p) => p.replace('{K}', kw.replace(/\b\w/g, (c) => c.toUpperCase())).replace('{n}', v.format === 'long' ? '8' : '60'));
   const titles = [...new Set([...(v.titles || []), ...gen])];
   const seo = seoScore(v);
   return `<div class="card seocard"><div class="ring" style="--p:${seo.score}"><b>${seo.score}</b></div><div class="sp"><h3 style="margin:0">SEO score</h3><p class="dim small" style="margin:2px 0 6px">How well the title, description and tags match your keyword "${esc(v.keyword || 'not set')}".</p>
@@ -218,7 +218,8 @@ function bind(main, v) {
   };
   $('#hook').onclick = async () => {
     const topic = v.keyword || v.title || 'this';
-    const opts = Object.entries(HOOKS).flatMap(([k, arr]) => arr.map((h) => h.replace(/\{topic\}/g, topic).replace(/\{Topic\}/g, topic[0].toUpperCase() + topic.slice(1)).replace('{n}', '5').replace('{year}', '1991').replace('{date}', 'the twenty sixth of December').replace('{a}', 'the borders').replace('{b}', 'the people')));
+    const biz = /^story/.test(templateFor(channelOf(v), v.format));
+    const opts = Object.entries(biz ? HOOKS_BIZ : HOOKS).flatMap(([k, arr]) => arr.map((h) => (biz ? 'A: ' : '') + h.replace(/\{topic\}/g, topic).replace(/\{Topic\}/g, topic[0].toUpperCase() + topic.slice(1)).replace('{n}', '5').replace('{year}', '1991').replace('{date}', 'the twenty sixth of December').replace('{a}', 'the borders').replace('{b}', 'the people')));
     const pick = await modal({ title: 'Hooks', wide: true, body: `<p class="dim">Pick one, then make it yours. A claim or question before second 5, answered only at the end.</p>${opts.map((o, i) => `<div class="row" style="border-bottom:1px solid var(--line);padding:6px 0"><span style="flex:1">${esc(o)}</span><button class="sm" data-h="${i}">Use</button></div>`).join('')}`, actions: [{ label: 'Close', value: null }], onOpen: (w, close) => (w.onclick = (e) => { if (e.target.dataset.h != null) close(opts[+e.target.dataset.h]); }) });
     if (pick) { if (!v.scenes.length) v.scenes.push({ id: uid('s_'), vo: '', visual: 'text', sfx: 'none' }); v.scenes[0].vo = pick + (v.scenes[0].vo ? ' ' + v.scenes[0].vo : ''); await persist(); refresh(); }
   };
