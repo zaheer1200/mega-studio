@@ -28,7 +28,7 @@ let tab = 'board', weekOff = 0;
 export async function render(main, arg) {
   if (['board', 'cal', 'up', 'posts', 'log'].includes(arg)) tab = arg;
   main.innerHTML = `<div class="view-head"><div><h1>Queue</h1><p class="dim">Plan, schedule and upload for every channel. Nothing goes to YouTube until you press Upload.</p></div><span class="sp"></span>
-    <button id="auto" class="pri">Autopilot: make today's videos</button><button id="week">Plan the week</button><button id="nv">New video</button></div>
+    <button id="auto" class="pri" title="Make today's videos from your best ideas">Autopilot: today</button><button id="week">Plan the week</button><button id="nv">New video</button></div>
     <div class="tabs" id="qt">${[['board', 'Board'], ['cal', 'Calendar'], ['up', 'Ready to upload'], ['posts', 'Other accounts'], ['log', 'Upload log']].map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="qb"></div>`;
   $$('#qt button').forEach((b) => (b.onclick = () => { tab = b.dataset.t; render(main); }));
   $('#nv').onclick = async () => { const v = newVideo({ stage: 'idea' }); await save('videos', v); go('writer', v.id); };
@@ -42,7 +42,7 @@ function vcard(v) {
   return `<div class="vcard" data-v="${v.id}" style="border-left:3px solid ${esc(ch?.color || '#666')}"><b>${esc(v.title || '(untitled)')}</b><div class="dim" style="font-size:12px">${esc(ch?.name || '')} · ${v.format === 'long' ? 'Long' : 'Short'}${v.publishAt ? ' · ' + parseLocalDT(v.publishAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : ''}${v.exportBlobId ? ' · file ready' : ''}</div></div>`;
 }
 function board(el) {
-  if (!S.videos.length) { el.innerHTML = `<div class="empty"><b>No videos yet</b><br>Press Plan the week to give every free posting time your best ideas, Autopilot to make today's videos, or start one from <a href="#ideas">Ideas</a> or <a href="#trends">Trends</a>. On Home, Use top idea fills one posting time.</div>`; return; }
+  if (!S.videos.length) { el.innerHTML = `<div class="empty"><b>No videos yet</b><br>Press Plan the week to give every free posting time your best ideas, Autopilot: today to make today's videos, or start one from <a href="#ideas">Ideas</a> or <a href="#trends">Trends</a>. On Home, Use top idea fills one posting time.</div>`; return; }
   el.innerHTML = `<div class="kanban">${STAGES.map((s) => { const vs = S.videos.filter((v) => v.stage === s).sort((a, b) => (a.publishAt || '9').localeCompare(b.publishAt || '9')); return `<div class="col"><div class="row"><b>${STAGE_LABEL[s]}</b><span class="sp"></span><span class="pill">${vs.length}</span></div>${vs.map(vcard).join('')}</div>`; }).join('')}</div>`;
   el.onclick = (e) => { const c = e.target.closest('[data-v]'); if (c) go('writer', c.dataset.v); };
 }
