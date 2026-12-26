@@ -64,6 +64,8 @@ export function lint(v) {
   if (v.scenes[0] && !/[?!]/.test(v.scenes[0].vo) && words(v.scenes[0].vo) > 30) out.push(['warn', 'Hook: open with a short claim or question']);
   if (v.scenes.some((s) => /\[check\]/i.test(s.vo))) out.push(['bad', 'Some facts are marked [check]: verify them in two sources']);
   if (v.scenes.some((s) => /\[(year|date)\]/i.test(s.vo))) out.push(['bad', 'Fill in the [year] or [date] in your hook with the real one']);
+  const mixed = v.scenes.filter((s) => /^\s*A\s*:/im.test(s.vo) && /^\s*B\s*:/im.test(s.vo)).length;
+  if (mixed) out.push(['tip', `${mixed} scene${mixed > 1 ? 's have' : ' has'} both A: and B: lines. Press One scene per speaker line so each friend shows while they talk`]);
   const ch = channelOf(v); const said = v.scenes.filter((s) => s.vo.trim()).length;
   if (/skin|beauty|makeup|ugc|cosmetic/i.test(`${ch?.niche || ''} ${ch?.name || ''}`)) {
     const claim = low.match(/\b(cures?|heals?|treats? (acne|eczema|rosacea)|guaranteed|clinically proven|permanent(ly)? remov\w*|miracle|anti-?aging cure)\b/);
