@@ -1,6 +1,20 @@
 // Starter idea packs per kind of brand: [idea, keyword, angle, format, pillar, priority 1-5].
 // They are starting points: check every fact before you script, and replace any you don't like.
 export const PACKS = [
+  { match: /skincare|skin care|beauty|makeup|ugc|lifestyle/i, ideas: [
+    ['3 sunscreen mistakes almost everyone makes', 'sunscreen mistakes', 'too little, not reapplied, skipped on cloudy days; show the amount on a finger', 'short', 'Mistakes to avoid', 5],
+    ['Morning skincare in 60 seconds: the order that matters', 'skincare routine order', 'cleanse, treat, moisturise, protect, shown step by step', 'short', 'Routines', 5],
+    ['I tried this product for 7 days: honest result', 'product review 7 days', 'day 1, day 4, day 7 on camera; say what did not change too', 'short', 'Honest reviews', 5],
+    ['What the ingredient list on your moisturiser actually says', 'how to read skincare labels', 'first five ingredients, one product, plain words', 'short', 'Ingredients explained', 4],
+    ['Niacinamide or vitamin C: which one first?', 'niacinamide vs vitamin c', 'what each is for, and the brand\'s own guidance; no medical claims', 'short', 'Ingredients explained', 4],
+    ['Get ready with me: 5-minute everyday makeup', 'quick everyday makeup', 'real-time steps with the product names on screen', 'short', 'Routines', 4],
+    ['Unboxing: first impressions in 30 seconds', 'unboxing first impressions', 'texture, smell, packaging, one honest line', 'short', 'Honest reviews', 3],
+    ['Drugstore or luxury: can you tell the difference?', 'drugstore vs luxury skincare', 'two products side by side, one blind test', 'short', 'Comparisons', 4],
+    ['The skincare step people skip at night', 'night skincare routine', 'removing sunscreen and makeup properly, shown on camera', 'short', 'Mistakes to avoid', 3],
+    ['How much product should you really use?', 'how much skincare product', 'pea, coin, two fingers: shown for each step', 'short', 'Mistakes to avoid', 3],
+    ['A week of my skincare, start to finish', 'weekly skincare routine', 'one product a day, with what it is for', 'long', 'Routines', 3],
+    ['Answering your top skincare question this week', 'skincare questions answered', 'pick one real comment and answer it', 'short', 'Community', 3],
+  ] },
   { match: /business|money|dollar|brand|company/i, ideas: [
     ['How Costco makes most of its profit from membership fees', 'costco business model', 'the store barely profits on goods; the card is the business', 'long', 'How it makes money', 5],
     ['Why Costco still sells a $1.50 hot dog', 'costco hot dog price', 'a loss leader kept since 1985 on the founder\'s word', 'short', 'How it makes money', 5],

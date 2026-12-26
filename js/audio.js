@@ -181,7 +181,7 @@ export const voiceLoaded = () => !!tts;
 // Lines that start with "A:" or "B:" are two speakers (the two-friends format): A uses the brand's voice, B a second voice.
 export { SPEAKER, spokenText } from './util.js';
 import { SPEAKER } from './util.js';
-export const secondVoice = (voice) => (voice === 'am_adam' ? 'am_michael' : /^b/.test(voice) ? 'bm_lewis' : 'am_adam');
+export const secondVoice = (voice) => ({ am_adam: 'am_michael', af_heart: 'af_bella', bm_lewis: 'bm_george', bf_emma: 'bf_isabella' })[voice] || (/^af/.test(voice) ? 'af_heart' : /^bf/.test(voice) ? 'bf_emma' : /^bm/.test(voice) ? 'bm_lewis' : 'am_adam');
 export async function speakToWav(text, voice = 'am_michael', speed = 1, onProgress, voice2 = secondVoice(voice)) {
   const t = await loadVoice(onProgress);
   // Each speaker line keeps its own voice; inside a line, generate sentence by sentence (long text in one go loses quality).
