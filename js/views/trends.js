@@ -51,6 +51,7 @@ export async function render(main) {
   if (needsKey) return;
 
   const topic = st.topic || brand?.niche || brand?.name || '';
+  const listEl = $('#tlist'); const mySrc = st.src;
   let items;
   try {
     items = await ({
@@ -63,9 +64,11 @@ export async function render(main) {
       hn: () => hnTop(),
     })[st.src]();
   } catch (e) {
+    if (!listEl.isConnected || st.src !== mySrc) return;
     $('#tlist').innerHTML = `<div class="card"><p style="margin:0">${esc(e.message)}</p>${st.src === 'reddit' ? `<p class="small" style="margin:8px 0 0"><a href="https://www.reddit.com/r/${esc(st.subs.split(/[\s,]+/).join('+'))}/hot" target="_blank" rel="noopener noreferrer">Open these communities on Reddit</a></p>` : ''}</div>`;
     return;
   }
+  if (!listEl.isConnected || st.src !== mySrc) return; // the page changed while this list was loading
   st.items = items;
   if (!items.length) { $('#tlist').innerHTML = `<div class="empty">Nothing here right now. ${st.src === 'shorts' ? 'Try the YouTube tab, or another category under Fine-tune.' : 'Try another topic or country.'}</div>`; return; }
   const max = Math.max(...items.map((i) => i.perDay || 0), 1);
