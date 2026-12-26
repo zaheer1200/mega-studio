@@ -23,6 +23,10 @@ export async function render(main) {
   main.oninput = (e) => { if (e.target.id !== 'lessons') calc(); }; calc();
   $('#lessons').onchange = async (e) => { if (!ch) return; ch.lessons = e.target.value; await save('channels', ch); };
   $('#cload') && ($('#cload').onclick = () => loadComments(ch));
+  $('#data').addEventListener('click', async (e) => { const k = e.target.dataset.boost; if (!k || !ch) return;
+    const list = S.ideas.filter((i) => i.channelId === ch.id && i.pillar === k && !i.used && (i.priority || 3) < 5);
+    for (const i of list) { i.priority = Math.min(5, (i.priority || 3) + 1); await save('ideas', i); }
+    e.target.disabled = true; e.target.textContent = list.length ? `Raised ${list.length}` : 'Already at the top'; toast(list.length ? `${list.length} ${k} ideas moved up` : `${k} ideas are already at priority 5`); });
   $('#pull').onclick = async () => { if (!ch) return toast('Turn YouTube on for a brand in Brands first.');
     try {
       // Same-tab sign-in, like Connect: it comes back here and the next press pulls the report.
@@ -53,7 +57,7 @@ function pillars(r) {
     const o = by.get(k) || { n: 0, views: 0, pct: 0 }; o.n++; o.views += +t.views || 0; o.pct += +t.averageViewPercentage || 0; by.set(k, o); }
   if (by.size < 2) return '';
   const rows = [...by].map(([k, o]) => [k, o.n, Math.round(o.views / o.n), Math.round(o.pct / o.n)]).sort((a, b) => b[2] - a[2]);
-  return `<h3>Which pillars work</h3><div class="card"><table><thead><tr><th>Pillar</th><th>Videos</th><th>Views each</th><th>Avg %</th></tr></thead><tbody>${rows.map(([k, n, v, p]) => `<tr><td>${esc(k)}</td><td>${n}</td><td>${v.toLocaleString()}</td><td>${p}%</td></tr>`).join('')}</tbody></table><p class="dim small">Give ${esc(rows[0][0])} ideas a higher priority in Ideas so Plan the week picks them first.</p></div>`;
+  return `<h3>Which pillars work</h3><div class="card"><table><thead><tr><th>Pillar</th><th>Videos</th><th>Views each</th><th>Avg %</th></tr></thead><tbody>${rows.map(([k, n, v, p]) => `<tr><td>${esc(k)}</td><td>${n}</td><td>${v.toLocaleString()}</td><td>${p}%</td></tr>`).join('')}</tbody></table><div class="row"><p class="dim small" style="flex:1;margin:0">${esc(rows[0][0])} does best. Raise its unmade ideas so Plan the week picks them first.</p><button class="sm" data-boost="${esc(rows[0][0])}">Raise priority</button></div></div>`;
 }
 function report(r) {
   const sum = (k) => r.days.reduce((s, d) => s + (+d[k] || 0), 0);
