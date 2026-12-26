@@ -54,12 +54,14 @@ export async function buildProject(video, channel, { captions = video.format !==
     if (first > 0) T('Media').clips.push(newClip('solid', p, { start: 0, dur: start, fill: { a: br.bg2 || '#1c2430', b: br.bg || '#0e1116', grad: 'radial' } }));
   }
 
-  const textY = fmt === 'short' ? H * 0.2 : H * 0.8;
+  let textY = fmt === 'short' ? H * 0.2 : H * 0.8;
   // Two-friends pictures: the brand's picture of friend A or B appears while a scene that starts with A: or B: plays.
   // Drawn friends are made in the app, so a synced device that lacks the pictures simply draws them again.
   if (br.charDrawn) await (await import('./friends.js')).ensureDrawnFriends(br, channel?.color);
   const named = {};
   const pics = {}; for (const k of ['A', 'B', 'Ao', 'Bo']) { const id = br['char' + k]; if (id) { const { blobGet } = await import('./db.js'); if (await blobGet(id).catch(() => null)) pics[k] = id; } }
+  // Long two-friends videos: the friends stand larger at the sides and the on-screen words sit big in the middle.
+  const friendsLong = fmt === 'long' && !!(pics.A || pics.B); if (friendsLong) textY = H * 0.4;
   let chapter = 0;
   video.scenes.forEach((sc, i) => {
     const { t0, dur } = times[i]; const vis = sc.visual || 'text';
@@ -73,7 +75,7 @@ export async function buildProject(video, channel, { captions = video.format !==
       const counter = vis === 'counter' && num;
       const tc = newClip('text', p, {
         start: t0 + 0.05, dur: Math.max(1, dur - 0.05), name: 'On-screen words',
-        text: { value: counter ? `${num[1]}{n}${num[3]}` : sc.screen, font: br.font || 'Oswald', size: Math.round(m * (fmt === 'short' ? 0.1 : 0.075)), color: br.ink || '#fff', accent: br.accent || '#ffcc00', preset: counter ? 'counter' : 'words', from: 0, to: counter ? +num[2].replace(/,/g, '') : 0, strokeW: 0, shadow: 0.8, bg: counter ? (br.accent || '#e8251a') : '' , upper: true },
+        text: { value: counter ? `${num[1]}{n}${num[3]}` : sc.screen, font: br.font || 'Oswald', size: Math.round(m * (fmt === 'short' || friendsLong ? 0.1 : 0.075)), color: br.ink || '#fff', accent: br.accent || '#ffcc00', preset: counter ? 'counter' : 'words', from: 0, to: counter ? +num[2].replace(/,/g, '') : 0, strokeW: 0, shadow: 0.8, bg: counter ? (br.accent || '#e8251a') : '' , upper: true },
         props: { y: textY }, anim: { in: { type: counter ? 'pop' : 'none', dur: 0.3, ease: 'back' }, out: { type: 'fade', dur: 0.2 } },
       });
       T('Text').clips.push(tc);
@@ -83,12 +85,12 @@ export async function buildProject(video, channel, { captions = video.format !==
     if (sc.sfx && sc.sfx !== 'none' && !['whoosh', 'pop'].includes(sc.sfx)) T('Sound effects').clips.push(newClip('sfx', p, { start: t0, dur: 1, sfx: sc.sfx, gain: -9 }));
     // A scene can hold lines from both friends: each friend shows for their own share of the scene.
     for (const { who, s: segS, d: segD } of speakerSegments(sc.vo, t0, dur, sc.voiceBlobId && !sc.voiceStale ? sc.voiceMarks : null)) { const t0 = segS, dur = segD;
-    if (who && pics[who]) { const fc = newClip('image', p, { start: t0, dur, name: `Friend ${who}`, blobId: pics[who], fit: 'contain', props: fmt === 'short' ? { x: W * (who === 'A' ? 0.28 : 0.72), y: H * 0.46, scale: 0.5 } : { x: W * (who === 'A' ? 0.15 : 0.85), y: H * 0.66, scale: 0.6 }, anim: { in: { type: 'pop', dur: 0.25 }, out: { type: 'fade', dur: 0.15 } } });
+    if (who && pics[who]) { const fc = newClip('image', p, { start: t0, dur, name: `Friend ${who}`, blobId: pics[who], fit: 'contain', props: fmt === 'short' ? { x: W * (who === 'A' ? 0.28 : 0.72), y: H * 0.46, scale: 0.5 } : { x: W * (who === 'A' ? 0.15 : 0.85), y: H * 0.62, scale: 0.8 }, anim: { in: { type: 'pop', dur: 0.25 }, out: { type: 'fade', dur: 0.15 } } });
       // A gentle bob while the friend talks, so the picture feels alive.
       const y0 = fc.props.y, amp = H * 0.006; fc.kf.y = []; for (let t = 0, i = 0; t <= dur + 0.01; t += 0.45, i++) fc.kf.y.push({ t: +t.toFixed(3), v: i % 2 ? y0 - amp : y0, e: 'inOut' });
       T('Media').clips.push(fc);
       // The first time each friend talks, a small name tag shows above them.
-      const nm = br['name' + who]; if (nm && !named[who]) { named[who] = true; T('Text').clips.push(newClip('text', p, { start: t0 + 0.2, dur: Math.min(2.2, dur), name: `Name ${who}`, text: { value: nm, font: 'Montserrat', size: Math.round(m * (fmt === 'short' ? 0.06 : 0.045)), color: '#ffffff', accent: br.accent || '#ffcc00', preset: 'none', strokeW: 0, shadow: 0.6, bg: who === 'B' ? '#2563eb' : (br.accent || '#16a34a'), upper: false }, props: { x: fc.props.x, y: fc.props.y - H * (fmt === 'short' ? 0.15 : 0.2) }, anim: { in: { type: 'pop', dur: 0.25, ease: 'back' }, out: { type: 'fade', dur: 0.2 } } })); }
+      const nm = br['name' + who]; if (nm && !named[who]) { named[who] = true; T('Text').clips.push(newClip('text', p, { start: t0 + 0.2, dur: Math.min(2.2, dur), name: `Name ${who}`, text: { value: nm, font: 'Montserrat', size: Math.round(m * (fmt === 'short' ? 0.06 : 0.045)), color: '#ffffff', accent: br.accent || '#ffcc00', preset: 'none', strokeW: 0, shadow: 0.6, bg: who === 'B' ? '#2563eb' : (br.accent || '#16a34a'), upper: false }, props: { x: fc.props.x, y: fc.props.y - H * (fmt === 'short' ? 0.15 : 0.43) }, anim: { in: { type: 'pop', dur: 0.25, ease: 'back' }, out: { type: 'fade', dur: 0.2 } } })); }
       // Drawn friends also have an open-mouth picture: it flickers on top while they talk.
       if (pics[who + 'o']) { const oc = structuredClone(fc); oc.id = uid('c_'); oc.name = `Friend ${who} talking`; oc.blobId = pics[who + 'o']; oc.kf.opacity = [{ t: 0, v: 0, e: 'hold' }];
         let i = 0; for (let t = 0.25; t < dur - 0.2; t += 0.12 + ((i * 37) % 5) * 0.02, i++) oc.kf.opacity.push({ t: +t.toFixed(3), v: i % 2 ? 0 : 1, e: 'hold' });
