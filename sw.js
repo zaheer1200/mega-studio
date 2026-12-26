@@ -1,5 +1,5 @@
 // Offline support: keeps the whole app (code, fonts, maps, flags) on the device after the first visit.
-const CACHE = 'mega-studio-v5';
+const CACHE = 'mega-studio-v6';
 const CORE = [
   "./",
   "css/app.css",
@@ -60,7 +60,7 @@ const CORE = [
   "lib/topojson-client.min.js",
   "manifest.webmanifest"
 ];
-self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())));
+self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
@@ -69,6 +69,6 @@ self.addEventListener('fetch', (e) => {
   // Fonts, maps, flags and libraries: the saved copy first, since they rarely change.
   const code = u.pathname.endsWith('/') || /\.(html|js|mjs|css|webmanifest|json)$/.test(u.pathname) && !u.pathname.includes('/data/');
   const save = (r) => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); } return r; };
-  if (code) e.respondWith(fetch(e.request).then(save).catch(() => caches.match(e.request, { ignoreSearch: true })));
+  if (code) e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(save).catch(() => caches.match(e.request, { ignoreSearch: true })));
   else e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then(save)));
 });

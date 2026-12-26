@@ -21,6 +21,17 @@ const ICON = {
   setup: '<path d="M5 13l4 4L19 7"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/>',
 };
+// If a screen fails because this device still holds an older copy of part of the app,
+// clear the saved copy and reload once, so updates always load cleanly.
+async function selfHeal(e) {
+  const msg = String(e && (e.message || e));
+  if (!/does not provide an export|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(msg)) return false;
+  if (sessionStorage.getItem('ms-healed') === location.hash) return false;
+  sessionStorage.setItem('ms-healed', location.hash);
+  const m = document.querySelector('#main'); if (m) m.innerHTML = '<div class="card"><h2>Updating Mega Studio…</h2><p class="dim">Loading the newest version.</p></div>';
+  try { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); const rs = await navigator.serviceWorker?.getRegistrations?.() || []; await Promise.all(rs.map((r) => r.unregister())); } catch {}
+  location.reload(); return true;
+}
 export const ROUTES = [
   ['home', 'Home'], ['research', 'Research'], ['ideas', 'Ideas'], ['writer', 'Writer'], ['studio', 'Studio'], ['record', 'Record'], ['thumbs', 'Thumbnails'],
   ['queue', 'Queue'], ['connect', 'Connect'], ['channels', 'Brands'], ['analytics', 'Analytics'], ['guide', 'Guide'], ['settings', 'Settings'],
@@ -66,7 +77,7 @@ async function show() {
   try {
     const mod = await views[name]();
     current = mod; await mod.render(main, arg || null);
-  } catch (e) { console.error(e); main.innerHTML = `<div class="card"><h2>Something went wrong</h2><pre>${esc(e.stack || e.message)}</pre></div>`; }
+  } catch (e) { console.error(e); if (await selfHeal(e)) return; main.innerHTML = `<div class="card"><h2>Something went wrong</h2><pre>${esc(e.stack || e.message)}</pre></div>`; }
 }
 
 async function boot() {
