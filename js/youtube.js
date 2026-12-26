@@ -6,9 +6,13 @@ import { S } from './store.js';
 import { kvGet, kvSet } from './db.js';
 
 const API = 'https://www.googleapis.com/youtube/v3/';
-export const hasKey = () => !!S.settings.apiKey;
+// Research works with a free API key, or, with no key, through any YouTube sign-in made on Connect.
+export const hasKey = () => !!S.settings.apiKey || !!anyToken();
+export function anyToken() { for (const t of tokens.values()) if (t.exp > Date.now() + 60000) return t.token; return null; }
 export async function api(path, params = {}, token) {
   const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== ''));
+  if (!token && !S.settings.apiKey) token = anyToken();
+  if (!token && !S.settings.apiKey) throw new Error('Add your free YouTube API key on Connect, or sign in to YouTube there, to use YouTube research.');
   if (!token) qs.set('key', S.settings.apiKey);
   const r = await fetch(API + path + '?' + qs, { headers: token ? { Authorization: 'Bearer ' + token } : {} });
   const j = await r.json().catch(() => ({}));

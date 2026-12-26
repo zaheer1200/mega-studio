@@ -7,6 +7,8 @@ import { loadMap } from './map.js';
 const ICON = {
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   channels: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
+  tools: '<path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/><path d="M19 15l.8 1.9 1.9.8-1.9.8L19 20l-.8-1.9-1.9-.8 1.9-.8z"/>',
+  trends: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
   research: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   ideas: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z"/>',
   writer: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',
@@ -33,13 +35,13 @@ async function selfHeal(e) {
   location.reload(); return true;
 }
 export const ROUTES = [
-  ['home', 'Home'], ['research', 'Research'], ['ideas', 'Ideas'], ['writer', 'Writer'], ['studio', 'Studio'], ['record', 'Record'], ['thumbs', 'Thumbnails'],
-  ['queue', 'Queue'], ['connect', 'Connect'], ['channels', 'Brands'], ['analytics', 'Analytics'], ['guide', 'Guide'], ['settings', 'Settings'],
+  ['home', 'Home'], ['trends', 'Trends'], ['research', 'Research'], ['ideas', 'Ideas'], ['writer', 'Writer'], ['studio', 'Studio'], ['record', 'Record'], ['thumbs', 'Thumbnails'],
+  ['queue', 'Queue'], ['connect', 'Connect'], ['channels', 'Brands'], ['analytics', 'Analytics'], ['tools', 'AI & add-ons'], ['guide', 'Guide'], ['settings', 'Settings'],
 ];
-const GROUPS = [[null, ['home']], ['Create', ['research', 'ideas', 'writer', 'studio', 'record', 'thumbs']], ['Publish', ['queue', 'connect', 'channels']], ['Grow', ['analytics', 'guide']]];
-const PHONE = ['home', 'writer', 'studio', 'queue'];
+const GROUPS = [[null, ['home']], ['Create', ['trends', 'research', 'ideas', 'writer', 'studio', 'record', 'thumbs']], ['Publish', ['queue', 'connect', 'channels']], ['Grow', ['analytics', 'tools', 'guide']]];
+const PHONE = ['home', 'trends', 'writer', 'queue'];
 const views = {
-  home: () => import('./views/home.js'), channels: () => import('./views/accounts.js'), research: () => import('./views/research.js'),
+  home: () => import('./views/home.js'), trends: () => import('./views/trends.js'), tools: () => import('./views/tools.js'), channels: () => import('./views/accounts.js'), research: () => import('./views/research.js'),
   ideas: () => import('./views/ideas.js'), writer: () => import('./views/writer.js'), studio: () => import('./views/studio.js'),
   thumbs: () => import('./views/thumbs.js'), queue: () => import('./views/queue.js'), analytics: () => import('./views/analytics.js'),
   guide: () => import('./views/guide.js'), settings: () => import('./views/settings.js'), connect: () => import('./views/connect.js'),

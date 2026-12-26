@@ -25,6 +25,7 @@ export async function load() {
   if (!S.channels.length) await seed();
   if (!S.settings.accountsSeeded) { await seedAccounts(); S.settings.accountsSeeded = true; await saveSettings(); }
   if (!S.settings.fix3) await fixPlatforms();
+  if (!S.settings.fix5) await fillIdeaPacks();
   if (!S.settings.fix4) { for (const a of S.accounts.filter((x) => x.platform === 'whatsapp' && x.needsApproval == null)) { a.needsApproval = true; await save('accounts', a); } S.settings.fix4 = true; await saveSettings(); }
 }
 export async function saveSettings() { await db.kvSet('settings', S.settings); emit('settings'); }
@@ -103,4 +104,22 @@ async function seedAccounts() {
   if (dawn) list.push(newAccount({ platform: 'instagram', name: 'Dawn Brief on Instagram', handle: 'zaheer.dawnbrief', brandId: dawn.id, formats: ['short'], slots: ['20:00'], hashtags: '#css #pms #dawn #currentaffairs #ppsc', note: 'Daily 60-second recap Reel' }),
     newAccount({ platform: 'whatsapp', name: 'English with Zaheer (WhatsApp channel)', handle: 'English with Zaheer', brandId: dawn.id, formats: ['short'], slots: ['20:15'], note: 'Share the Reel with the day\'s summary' }));
   for (const a of list) await save('accounts', a);
+}
+
+// Fill every brand that has fewer than 10 ideas with its starter pack, once, and give the old starter ideas a pillar.
+const OLD_PILLAR = { 'africa borders explained': ['Strange borders', 4], 'enclave exclave map': ['Strange borders', 4], 'country split map': ['History on the map', 4], 'kaliningrad history': ['Strange borders', 5], 'soviet union collapse map': ['History on the map', 5] };
+export async function fillIdeaPacks(brand) {
+  const { packFor } = await import('./ideapacks.js');
+  for (const c of brand ? [brand] : S.channels) {
+    const mine = S.ideas.filter((i) => i.channelId === c.id);
+    for (const i of mine) { const o = OLD_PILLAR[i.keyword]; if (o && !i.pillar) { i.pillar = o[0]; i.priority = i.priority || o[1]; await save('ideas', i); } }
+    if (!brand && mine.length >= 10) continue;
+    const have = new Set(mine.map((i) => i.idea.toLowerCase()));
+    let n = 0;
+    for (const [idea, keyword, angle, format, pillar, priority] of packFor(c)) {
+      if (have.has(idea.toLowerCase())) continue;
+      await save('ideas', { id: uid('i_'), channelId: c.id, idea, keyword, angle, format, pillar, priority, source: 'Starter pack', created: Date.now() - n++ });
+    }
+  }
+  if (!brand) { S.settings.fix5 = true; await saveSettings(); }
 }

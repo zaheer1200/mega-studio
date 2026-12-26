@@ -1,0 +1,103 @@
+// Trends: what is taking off right now, from free sources only.
+// YouTube (your free API key): most popular by country and category, plus fast risers in a niche (last 7 days).
+// No key needed: Wikipedia's most-read pages, Reddit hot posts, Hacker News front page, Google/YouTube autocomplete.
+// TikTok, Instagram and Google Trends have no free feed a web app may read, so they open in a new tab instead.
+import { S } from './store.js';
+import { trending, breakouts, hasKey, suggest } from './youtube.js';
+
+const memo = new Map();
+async function cached(key, fn, mins = 15) {
+  const hit = memo.get(key); if (hit && Date.now() - hit.at < mins * 60000) return hit.v;
+  const v = await fn(); memo.set(key, { at: Date.now(), v }); return v;
+}
+const ageDays = (iso) => Math.max(0.25, (Date.now() - Date.parse(iso)) / 864e5);
+
+export const COUNTRIES = [['US', 'United States'], ['GB', 'United Kingdom'], ['PK', 'Pakistan'], ['IN', 'India'], ['CA', 'Canada'], ['AU', 'Australia'], ['AE', 'UAE'], ['SA', 'Saudi Arabia'], ['DE', 'Germany'], ['FR', 'France'], ['BR', 'Brazil'], ['NG', 'Nigeria'], ['PH', 'Philippines'], ['ID', 'Indonesia'], ['TR', 'Turkey'], ['MX', 'Mexico']];
+
+// A niche's words pick sensible YouTube categories and subreddits. Both can be changed on the page.
+const NICHE_MAP = [
+  [/map|geograph|country|countries|border|history|atlas/i, { cat: '27', subs: ['MapPorn', 'geography', 'history'] }],
+  [/business|money|finance|dollar|brand|startup|company|econom/i, { cat: '25', subs: ['Entrepreneur', 'business', 'economy'] }],
+  [/news|dawn|current affairs|css|pms|politic|pakistan/i, { cat: '25', subs: ['worldnews', 'pakistan', 'geopolitics'] }],
+  [/english|grammar|language|learn|study|exam/i, { cat: '27', subs: ['EnglishLearning', 'languagelearning', 'GetStudying'] }],
+  [/3d|animation|blender|tower|game|gaming/i, { cat: '20', subs: ['blender', 'gaming', 'oddlysatisfying'] }],
+  [/tech|ai|software|phone|gadget/i, { cat: '28', subs: ['technology', 'artificial', 'gadgets'] }],
+  [/beauty|skin|makeup|lifestyle|fashion/i, { cat: '26', subs: ['SkincareAddiction', 'MakeupAddiction', 'femalefashionadvice'] }],
+  [/fitness|gym|workout|health/i, { cat: '17', subs: ['Fitness', 'loseit', 'bodyweightfitness'] }],
+];
+export function nichePreset(text = '') {
+  const hit = NICHE_MAP.find(([re]) => re.test(text));
+  return hit ? hit[1] : { cat: '', subs: ['popular'] };
+}
+
+export async function ytPopular(region, cat) {
+  if (!hasKey()) throw new Error('Sign in to YouTube on Connect, or add a free API key there, to see YouTube trends.');
+  return cached(`pop:${region}:${cat}`, async () => {
+    let list;
+    try { list = await trending({ region, category: cat, max: 50 }); }
+    catch (e) { if (cat && /category|not found|invalid/i.test(e.message)) list = await trending({ region, category: '', max: 50 }); else throw e; }
+    return list.map((v) => ({ src: 'youtube', id: v.id, title: v.title, by: v.channel, url: `https://youtu.be/${v.id}`, thumb: v.thumb, views: v.views, perDay: Math.round(v.views / ageDays(v.published)), short: v.secs > 0 && v.secs <= 61, when: v.published, tags: v.tags }));
+  });
+}
+
+export async function ytRisers(topic, region) {
+  if (!hasKey()) throw new Error('Sign in to YouTube on Connect, or add a free API key there, to find fast risers.');
+  if (!topic) throw new Error('Type a topic or pick a brand to see what is rising in that niche.');
+  return cached(`rise:${region}:${topic}`, async () => (await breakouts(topic, { days: 7, region, max: 30 }))
+    .map((v) => ({ src: 'rising', id: v.id, title: v.title, by: v.channel, url: `https://youtu.be/${v.id}`, thumb: v.thumb, views: v.views, perDay: Math.round(v.perDay), outlier: v.outlier, subs: v.subs, short: v.secs > 0 && v.secs <= 61, when: v.published }))
+    .sort((a, b) => (b.outlier || 0) * Math.log10(b.perDay + 10) - (a.outlier || 0) * Math.log10(a.perDay + 10)), 30);
+}
+
+export async function wikiTop(lang = 'en') {
+  return cached(`wiki:${lang}`, async () => {
+    for (const back of [1, 2]) {
+      const d = new Date(Date.now() - back * 864e5); const p = (n) => String(n).padStart(2, '0');
+      const r = await fetch(`https://wikimedia.org/api/rest_v1/metrics/pageviews/top/${lang}.wikipedia/all-access/${d.getUTCFullYear()}/${p(d.getUTCMonth() + 1)}/${p(d.getUTCDate())}`);
+      if (!r.ok) continue;
+      const j = await r.json();
+      return (j.items?.[0]?.articles || []).filter((a) => !/^(Main_Page|Special:|Wikipedia:|Portal:|File:|Help:|-$|Cleopatra$)/.test(a.article) && !a.article.includes(':'))
+        .slice(0, 40).map((a) => ({ src: 'wiki', title: a.article.replace(/_/g, ' '), url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(a.article)}`, views: a.views, perDay: a.views }));
+    }
+    throw new Error('Wikipedia did not answer. Try again in a minute.');
+  }, 60);
+}
+
+export async function redditHot(subs = ['popular']) {
+  const list = subs.filter(Boolean).slice(0, 4);
+  return cached(`reddit:${list.join('+')}`, async () => {
+    const r = await fetch(`https://www.reddit.com/r/${list.map(encodeURIComponent).join('+')}/hot.json?limit=40&raw_json=1`);
+    if (!r.ok) throw new Error(`Reddit did not answer (${r.status}). It sometimes blocks web apps; the link below opens it directly.`);
+    const j = await r.json();
+    return (j.data?.children || []).map((c) => c.data).filter((d) => !d.stickied && !d.over_18)
+      .map((d) => ({ src: 'reddit', title: d.title, by: 'r/' + d.subreddit, url: 'https://www.reddit.com' + d.permalink, thumb: /^https:/.test(d.thumbnail || '') ? d.thumbnail : '', views: d.score, comments: d.num_comments, perDay: Math.round(d.score / ageDays(new Date(d.created_utc * 1000).toISOString())), when: new Date(d.created_utc * 1000).toISOString() }))
+      .sort((a, b) => b.perDay - a.perDay);
+  });
+}
+
+export async function hnTop() {
+  return cached('hn', async () => {
+    const r = await fetch('https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=30');
+    if (!r.ok) throw new Error('Hacker News did not answer.');
+    const j = await r.json();
+    return j.hits.map((h) => ({ src: 'hn', title: h.title, by: 'Hacker News', url: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`, views: h.points, comments: h.num_comments, perDay: Math.round(h.points / ageDays(h.created_at)), when: h.created_at }));
+  });
+}
+
+// What people are typing right now about a topic (Google and YouTube autocomplete, no key).
+export async function searchesNow(topic) {
+  if (!topic) throw new Error('Type a topic to see what people search for it right now.');
+  return cached(`sugg:${topic}`, async () => {
+    const seeds = [topic, `${topic} 2026`, `${topic} why`, `${topic} how`, `${topic} vs`, `is ${topic}`];
+    const seen = new Set(); const out = [];
+    for (const s of seeds) { try { for (const t of await suggest(s, S.settings.lang || 'en')) { const k = t.toLowerCase(); if (!seen.has(k) && k !== topic.toLowerCase()) { seen.add(k); out.push({ src: 'search', title: t, url: `https://www.youtube.com/results?search_query=${encodeURIComponent(t)}` }); } } } catch {} }
+    return out.slice(0, 40);
+  });
+}
+
+export const LINKS = (geo) => [
+  ['Google Trends', `https://trends.google.com/trending?geo=${geo}`, 'What people search on Google in the last 24 hours, by country.'],
+  ['TikTok Creative Center', 'https://ads.tiktok.com/business/creativecenter/inspiration/popular/hashtag/pc/en', 'Trending hashtags, songs and creators on TikTok. Free, no account needed.'],
+  ['Instagram', 'https://www.instagram.com/reels/', 'Instagram has no public trend feed. In the app, Reels shows "Trending" next to rising audio, and Professional dashboard has Trends.'],
+  ['YouTube Explore', 'https://www.youtube.com/feed/explore', 'YouTube\'s own trending lists.'],
+  ['X (Twitter) Explore', 'https://x.com/explore/tabs/trending', 'What is trending on X.'],
+];

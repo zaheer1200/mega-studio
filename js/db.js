@@ -45,7 +45,7 @@ export async function exportAll(withMedia = false) {
   // Sign-in tokens stay on this device: a backup file never carries them.
   out.accounts = out.accounts.map(({ igToken, igTokenAt, igTokenExp, ...a }) => a);
   // Keys stay out of backup files too; paste them again after a restore.
-  const st = await kvGet('settings'); out.settings = st && { ...st, apiKey: '', ai: { ...(st.ai || {}), key: '' } };
+  const st = await kvGet('settings'); out.settings = st && { ...st, apiKey: '', ai: { ...(st.ai || {}), key: '' }, aiTools: (st.aiTools || []).map((t) => ({ ...t, key: '' })), hooks: (st.hooks || []).map((h) => ({ ...h, url: '' })) };
   if (withMedia) {
     out.blobs = {};
     for (const k of await blobKeys()) {
@@ -57,7 +57,7 @@ export async function exportAll(withMedia = false) {
 }
 export async function importAll(data) {
   for (const s of ['channels', 'videos', 'ideas', 'projects', 'uploads', 'accounts']) for (const o of data[s] || []) { if (s === 'accounts') { const cur = await get(s, o.id); if (cur?.igToken && !o.igToken) Object.assign(o, { igToken: cur.igToken, igTokenAt: cur.igTokenAt, igTokenExp: cur.igTokenExp }); } await put(s, o); }
-  if (data.settings) { const cur = (await kvGet('settings')) || {}; await kvSet('settings', { ...data.settings, apiKey: data.settings.apiKey || cur.apiKey || '', ai: { ...(data.settings.ai || {}), key: data.settings.ai?.key || cur.ai?.key || '' } }); }
+  if (data.settings) { const cur = (await kvGet('settings')) || {}; await kvSet('settings', { ...data.settings, apiKey: data.settings.apiKey || cur.apiKey || '', ai: { ...(data.settings.ai || {}), key: data.settings.ai?.key || cur.ai?.key || '' }, aiTools: cur.aiTools?.length ? cur.aiTools : (data.settings.aiTools || []), hooks: cur.hooks?.length ? cur.hooks : (data.settings.hooks || []) }); }
   for (const [k, v] of Object.entries(data.blobs || {})) await blobSet(k, b64ToBlob(v.data, v.type));
 }
 function blobToB64(b) { return new Promise((r) => { const f = new FileReader(); f.onload = () => r(String(f.result).split(',')[1]); f.readAsDataURL(b); }); }

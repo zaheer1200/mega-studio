@@ -67,7 +67,7 @@ export async function applyApproval(arg) {
   const v = byId('videos', vid); const p = v?.posts?.[+i];
   if (!v || !p) return { status: 'missing' };
   if (!p.approveCode || p.approveCode !== code) return { status: 'badcode', v, p };
-  if (what === 'no') { p.status = 'rejected'; p.approved = false; } else { p.approved = true; p.status = 'approved'; p.approvedAt = Date.now(); }
+  if (what === 'no') { p.status = 'rejected'; p.approved = false; } else { p.approved = true; p.status = 'approved'; p.approvedAt = Date.now(); } if (what !== 'no') import('./integrations.js').then((m) => m.emit('post.approved', { video: m.videoInfo(v), post: m.postInfo(p) })).catch(() => {});
   await save('videos', v); return { status: what === 'no' ? 'rejected' : 'approved', v, p };
 }
 export { kvGet };

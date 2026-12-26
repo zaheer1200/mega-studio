@@ -50,7 +50,8 @@ export async function render(main) {
     <li>The app talks only to Google, YouTube, Meta, the AI service you pick and the free font, map and voice files it loads.</li>
     <li>It asks for the fewest permissions that work: YouTube upload and your own videos, read-only analytics, Facebook Pages and Instagram posting, and Gmail send-only.</li></ul>
     <button class="danger" id="outall">Sign out of everything on this device</button></div>
-  <div class="card"><h2 style="margin-top:0">Optional AI writing key</h2>
+  <div class="card"><h2 style="margin-top:0">AI tools</h2><p class="dim" style="font-size:14px">Connect Claude, Gemini, ChatGPT models, Groq, OpenRouter, a model on this computer and more on the <a href="#tools">AI &amp; add-ons</a> page.</p></div>
+  <div class="card" hidden><h2 style="margin-top:0">Optional AI writing key</h2>
     <p class="dim" style="font-size:14px">Off by default. The templates, hooks, checks and scoring work without it. With a free key from Google AI Studio (Gemini) or an OpenAI-compatible service (for example Groq's free tier), the Writer and Autopilot can draft scripts, titles and descriptions.</p>
     <label class="fld">Service<select id="aip"><option value="none">None</option><option value="gemini" ${s.ai.provider === 'gemini' ? 'selected' : ''}>Google Gemini (AI Studio key)</option><option value="openai" ${s.ai.provider === 'openai' ? 'selected' : ''}>OpenAI-compatible</option></select></label>
     <label class="fld">Key<input id="aik" value="${esc(s.ai.key)}" autocomplete="off"></label>

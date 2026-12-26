@@ -27,7 +27,7 @@ export async function postNow(video, post) {
   if (!choice) return;
   post.caption = choice.cap;
   if (choice.how === 'share') {
-    try { const r = await shareFile(f.blob, f.name, post.caption); if (r === 'cancelled') return; post.status = 'shared'; post.doneAt = Date.now(); post.note = 'Shared to the app; confirm it went up'; await save('videos', video); toast('Shared. Mark it posted once it is live.'); } catch (e) { toast('Share failed: ' + e.message, 6000); }
+    try { const r = await shareFile(f.blob, f.name, post.caption); if (r === 'cancelled') return; post.status = 'shared'; post.doneAt = Date.now(); post.note = 'Shared to the app; confirm it went up'; await save('videos', video); hook('post.shared', video, post, acc); toast('Shared. Mark it posted once it is live.'); } catch (e) { toast('Share failed: ' + e.message, 6000); }
     return;
   }
   const wrap = document.createElement('div'); wrap.className = 'modal-wrap'; wrap.innerHTML = `<div class="modal"><h2>Posting to ${esc(acc.name)}</h2><div class="bar" style="height:12px"><i id="pb" style="width:0%"></i></div><p id="pt" class="dim"></p></div>`; document.body.appendChild(wrap);
@@ -36,12 +36,13 @@ export async function postNow(video, post) {
     let r;
     if (acc.platform === 'instagram') { if (await igTokenRenew(acc)) await save('accounts', acc); r = await publishInstagramReel({ igId: acc.igId, igToken: acc.igToken || '', blob: f.blob, caption: post.caption, onProgress: prog }); }
     else { const { metaTargets } = await import('./meta.js'); const t = (await metaTargets()).find((x) => x.pageId === acc.pageId); if (!t) throw new Error('The Facebook Page is not in your sign-in; link it again in Accounts'); r = await publishFacebookReel({ pageId: acc.pageId, pageToken: t.pageToken, blob: f.blob, description: post.caption, scheduleAt: future ? parseLocalDT(post.at) : null, onProgress: prog }); }
-    post.status = r.scheduled ? 'scheduled' : 'posted'; post.remoteId = r.id; post.doneAt = Date.now(); await save('videos', video);
+    post.status = r.scheduled ? 'scheduled' : 'posted'; post.remoteId = r.id; post.doneAt = Date.now(); await save('videos', video); hook('post.posted', video, post, acc);
     toast(r.scheduled ? 'Scheduled on Facebook' : `Posted to ${P.label}`, 6000);
   } catch (e) { post.note = e.message; await save('videos', video); toast(e.message, 9000); }
   finally { wrap.remove(); }
 }
-export async function markPosted(video, post) { post.status = 'posted'; post.doneAt = Date.now(); await save('videos', video); }
+export async function markPosted(video, post) { post.status = 'posted'; post.doneAt = Date.now(); await save('videos', video); hook('post.posted', video, post, accountById(post.accountId)); }
+function hook(ev, v, p, acc) { import('./integrations.js').then((m) => m.emit(ev, { video: m.videoInfo(v), post: m.postInfo(p, acc) })).catch(() => {}); }
 export { byId };
 
 // Posts to accounts marked "ask me by email first" wait for the Approve link in your Gmail.
