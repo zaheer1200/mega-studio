@@ -56,6 +56,9 @@ export async function buildProject(video, channel, { captions = video.format !==
 
   const textY = fmt === 'short' ? H * 0.2 : H * 0.8;
   // Two-friends pictures: the brand's picture of friend A or B appears while a scene that starts with A: or B: plays.
+  // Drawn friends are made in the app, so a synced device that lacks the pictures simply draws them again.
+  if (br.charDrawn) { const { blobGet, blobSet } = await import('./db.js'); const miss = []; for (const k of ['A', 'B', 'Ao', 'Bo']) if (br['char' + k] && !(await blobGet(br['char' + k]).catch(() => null))) miss.push(k);
+    if (miss.length) { const { drawnFriends } = await import('./friends.js'); const fr = await drawnFriends(br.accent || channel?.color || '#22c55e'); for (const k of miss) await blobSet(br['char' + k], fr[k]); } }
   const pics = {}; for (const k of ['A', 'B', 'Ao', 'Bo']) { const id = br['char' + k]; if (id) { const { blobGet } = await import('./db.js'); if (await blobGet(id).catch(() => null)) pics[k] = id; } }
   let chapter = 0;
   video.scenes.forEach((sc, i) => {
