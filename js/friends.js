@@ -37,3 +37,9 @@ function friend(kind, shirt, open = false) {
 export async function drawnFriends(accent = '#22c55e') {
   return { A: await friend('A', accent), B: await friend('B', '#3b82f6'), Ao: await friend('A', accent, true), Bo: await friend('B', '#3b82f6', true) };
 }
+// A brand using drawn friends that has synced without its pictures gets them drawn again under the same ids.
+export async function ensureDrawnFriends(br, color) {
+  if (!br?.charDrawn) return; const { blobGet, blobSet } = await import('./db.js'); const miss = [];
+  for (const k of ['A', 'B', 'Ao', 'Bo']) if (br['char' + k] && !(await blobGet(br['char' + k]).catch(() => null))) miss.push(k);
+  if (miss.length) { const fr = await drawnFriends(br.accent || color || '#22c55e'); for (const k of miss) await blobSet(br['char' + k], fr[k]); }
+}

@@ -43,6 +43,7 @@ async function fromTemplate(k) {
     T('Text').clips.push(newClip('text', p, { ...still, text: { value: '*$1B*', font: 'Anton', size: 380, strokeW: 0, shadow: 1, accent: '#2ecc71', align: 'left' }, props: { x: W * 0.06, y: H * 0.42 } }), newClip('text', p, { ...still, text: { value: 'FROM ONE KITCHEN', font: 'Oswald', size: 84, bg: '#111', align: 'left' }, props: { x: W * 0.06, y: H * 0.8 } })); }
   if (k === 'money') { // a brand's friend picture, when one exists, makes the thumbnail feel like the channel
     const br = S.channels.find((c) => c.brand?.charA && /business|compan|dollar|startup|founder/i.test(`${c.niche} ${c.name}`)) || S.channels.find((c) => c.brand?.charA);
+    if (br?.brand.charDrawn) await (await import('../friends.js')).ensureDrawnFriends(br.brand, br.color);
     if (br && await blobGet(br.brand.charA)) { p.channelId = br.id; T('Media').clips.push(newClip('image', p, { ...still, name: 'Friend A', blobId: br.brand.charA, fit: 'contain', props: { x: W * 0.84, y: H * 0.7, scale: 0.85 } }));
       const ar = T('Graphics').clips.find((c) => c.shape?.kind === 'arrow'); if (ar) Object.assign(ar.props, { x: W * 0.6, y: H * 0.34 }); }
   }
