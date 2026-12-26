@@ -107,7 +107,7 @@ function draw(main, v) {
     </div>
     <datalist id="cn"></datalist>
     <div id="scenes">${v.scenes.map((s, i) => sceneRow(s, i, v)).join('') || '<div class="empty">No scenes yet. Pick a template, paste a script, or add a scene.</div>'}</div>
-    <div class="row" style="margin:10px 0"><button id="addsc">+ Scene</button><button id="voices">Make all voices</button><span class="sp"></span><button class="pri" id="build">${v.projectId ? 'Rebuild video' : 'Build video'}</button>${v.projectId ? '<button id="open">Open in Studio</button>' : ''}</div>
+    <div class="row" style="margin:10px 0"><button id="addsc">+ Scene</button><button id="voices">Make all voices</button>${v.format === 'long' && v.scenes.filter((x) => x.vo).length >= 3 ? '<button id="toshort" title="A Short with the hook, one surprise and a line that points to this video">Make a Short from this</button>' : ''}<span class="sp"></span><button class="pri" id="build">${v.projectId ? 'Rebuild video' : 'Build video'}</button>${v.projectId ? '<button id="open">Open in Studio</button>' : ''}</div>
     <div class="card"><h3 style="margin-top:0">Checks</h3><ul class="lint">${L.map(([k, t]) => `<li style="color:${k === 'bad' ? '#ff8a80' : k === 'warn' ? 'var(--warn)' : 'var(--dim)'}">${esc(t)}</li>`).join('') || (v.scenes.length ? '<li style="color:var(--ok)">Nothing to fix.</li>' : '<li style="color:var(--dim)">Add scenes, and the checks appear here.</li>')}</ul>${readHtml(v)}</div>
   </section>
   <section id="t-pack" hidden>${packTab(v)}</section>
@@ -233,6 +233,15 @@ function bind(main, v) {
   // package tab
   main.addEventListener('click', async (e) => { const t = e.target.dataset.usetitle; if (t) { v.title = t; await persist(); $('#title').value = t; toast('Title set'); } });
   $('#aipack').onclick = async () => { try { const r = await draftPackage(v, channelOf(v)); v.titles = r.titles; v.description = r.description; v.tags = (r.tags || []).join(', '); v.pinned = r.pinned; v.thumbBrief = r.thumb; await persist(); refresh(); $$('#wtabs button')[1].click(); } catch (er) { toast('AI failed: ' + er.message, 6000); } };
+  // A Short cut from this long video: its hook, its biggest surprise and a closing line that points to the full video.
+  $('#toshort') && ($('#toshort').onclick = async () => {
+    const said = v.scenes.filter((x) => x.vo);
+    const surprise = said.find((x, i) => i > 0 && /surprise|twist|nobody|secret|actually/i.test(`${x.title || ''} ${x.placeholder || ''} ${x.vo}`)) || said[Math.floor(said.length / 2)];
+    const pick = [said[0], surprise].filter((x, i, a) => a.indexOf(x) === i).map((x) => ({ ...structuredClone(x), id: uid('s_'), voiceBlobId: '', voiceDur: 0, voiceStale: true }));
+    pick.push({ id: uid('s_'), vo: 'The full story is on the channel. Watch it next.', visual: 'text', screen: 'Full video on the channel', sfx: 'none' });
+    const sv = newVideo({ channelId: v.channelId, format: 'short', stage: 'script', title: v.title, keyword: v.keyword, angle: `Short cut from the long video "${v.title}". Link the full video as the Short's related video.`, scenes: pick, notes: `From long video ${v.id}.` });
+    await save('videos', sv); toast('Short made from this video. Trim it to under 50 seconds.', 6000); go('writer', sv.id);
+  });
   $('#desc').onclick = async () => { v.description = buildDescription(v); await persist(); $('#descr').value = v.description; };
   $('#descr').onchange = (e) => { v.description = e.target.value; persist(); };
   $('#tags').onchange = (e) => { v.tags = e.target.value; persist(); };
