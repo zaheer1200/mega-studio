@@ -189,7 +189,7 @@ function bind(main, v) {
   const persist = async () => { await save('videos', v); };
   const refresh = () => draw(main, v);
   $('#back').onclick = () => go('writer');
-  $('#delv').onclick = async () => { if (await confirmBox('Delete this video?', 'Its script and settings are removed from this device. A built project stays in the Studio.', 'Delete', true)) { await remove('videos', v.id); go('writer'); } };
+  $('#delv').onclick = async () => { if (await confirmBox('Delete this video?', 'Its script and settings are removed from this device, and its idea goes back to the idea bank. A built project stays in the Studio.', 'Delete', true)) { for (const i of S.ideas.filter((x) => x.used === v.id)) { i.used = null; await save('ideas', i); } await remove('videos', v.id); go('writer'); } };
   $('#vnotes').onchange = (e) => { v.notes = e.target.value; persist(); };
   const tt = $('#title'); const fit = () => { tt.style.height = 'auto'; tt.style.height = tt.scrollHeight + 'px'; }; fit(); tt.oninput = fit; tt.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); tt.blur(); } };
   tt.onchange = (e) => { v.title = e.target.value.replace(/\s*\n\s*/g, ' '); persist(); };
