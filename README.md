@@ -107,6 +107,8 @@ Brands without a YouTube channel (like an Instagram page) are supported: untick 
 - **Find shortcuts**: Find also runs Plan the week, Answer comments, Free up space, Turn on sync and Connect an AI tool.
 - **Add to my calendar**: Queue > Calendar saves the next 30 days of planned videos and posts as a calendar file, with a reminder 30 minutes before each. Open it on your phone or import it into Google Calendar.
 - **Drawn friends**: no pictures yet? Brands > Edit > Two-friends pictures > Use two simple drawn friends. The app draws two original cartoon friends in your brand colour, free to use. Their mouths move while they talk.
+- **[check] marks**: put [check] after any fact you still need to verify. The voice and captions skip it, the Writer shows it in red, Upload warns you, and Upload all skips that video.
+- **Two-friends captions**: friend B's words light up in blue, friend A's in your caption colour.
 - **Look**: pick the accent colour in Settings.
 - **Find anything**: Ctrl+K or / on a computer, Find in the phone's More sheet.
 - **Editable posts after scheduling**: Queue > Other accounts. Edit the caption, time or file, approve, hold or cancel any post until it goes out.
