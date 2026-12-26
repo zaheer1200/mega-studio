@@ -1,0 +1,61 @@
+// Settings: your free keys, voice, sound levels, backups, storage, hosting and licences.
+import { $, esc, toast, download, fmtBytes, pickFile, confirmBox } from '../util.js';
+import { S, saveSettings, load } from '../store.js';
+import { exportAll, importAll } from '../db.js';
+import { KOKORO_VOICES, speakToWav, durationOf } from '../audio.js';
+import { pickCodecs } from '../export.js';
+
+export async function render(main) {
+  const s = S.settings; const est = await navigator.storage?.estimate?.().catch(() => null);
+  const codecs = await pickCodecs(1920, 1080, 30).catch(() => null);
+  main.innerHTML = `<div class="view-head"><div><h1>Settings</h1><p class="dim">Everything is stored on this device. Keys never leave it except to call Google or the AI service you pick.</p></div></div>
+  <div class="grid">
+  <div class="card"><h2 style="margin-top:0">YouTube</h2>
+    <label class="fld">YouTube Data API key (research)<input id="apiKey" value="${esc(s.apiKey)}" autocomplete="off"></label>
+    <label class="fld">OAuth client ID (upload and analytics)<input id="oauthClientId" value="${esc(s.oauthClientId)}" autocomplete="off" placeholder="....apps.googleusercontent.com"></label>
+    <label class="fld">Research region (2 letters)<input id="region" value="${esc(s.region)}" maxlength="2"></label>
+    <details><summary>How to get both, free (about 10 minutes, once)</summary><ol style="font-size:14px">
+      <li>Open console.cloud.google.com with the Google account that owns your channel. Create a project (any name).</li>
+      <li>APIs and Services → Library: enable <b>YouTube Data API v3</b> and <b>YouTube Analytics API</b>.</li>
+      <li>Credentials → Create credentials → <b>API key</b>. Paste it above. Restrict it to the YouTube Data API.</li>
+      <li>OAuth consent screen: External, add your Google account(s) as test users.</li>
+      <li>Credentials → Create credentials → <b>OAuth client ID</b> → Web application. Under "Authorized JavaScript origins" add this app's address: <code>${esc(location.origin)}</code>. Paste the client ID above.</li>
+      <li>In Channels, press Link YouTube on each channel and pick its Google account.</li></ol>
+      <p class="dim">Until Google audits your project, API uploads stay private; switch them to public in YouTube Studio. Google also sets a daily upload limit per project.</p></details></div>
+  <div class="card"><h2 style="margin-top:0">Voice and sound</h2>
+    <label class="fld">Default voice<select id="kv">${Object.entries(KOKORO_VOICES).map(([k, l]) => `<option value="${k}" ${k === s.voice.kokoroVoice ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="fld">Voice speed<input id="vs" type="number" step="0.05" min="0.6" max="1.5" value="${s.voice.speed}"></label>
+    <div class="row"><button id="vtest">Download and test the voice</button><span id="vst" class="dim"></span></div>
+    <p class="dim" style="font-size:13px">Kokoro (Apache 2.0) runs on this device. The model (about 90 MB) downloads once from Hugging Face, then works offline.</p>
+    <div class="g2"><label class="fld">Loudness target (LUFS)<input id="loud" type="number" value="${s.loudness}"></label><label class="fld">Peak ceiling (dB)<input id="peak" type="number" step="0.1" value="${s.peak}"></label></div>
+    <div class="g2"><label class="fld">Words a minute, long<input id="wpm" type="number" value="${s.wpm}"></label><label class="fld">Words a minute, Shorts<input id="swpm" type="number" value="${s.shortWpm}"></label></div>
+    <p class="dim" style="font-size:13px">No music is ever added: voice and sound effects only.</p></div>
+  <div class="card"><h2 style="margin-top:0">Optional AI writing key</h2>
+    <p class="dim" style="font-size:14px">Off by default. The templates, hooks, checks and scoring work without it. With a free key from Google AI Studio (Gemini) or an OpenAI-compatible service (for example Groq's free tier), the Writer and Autopilot can draft scripts, titles and descriptions.</p>
+    <label class="fld">Service<select id="aip"><option value="none">None</option><option value="gemini" ${s.ai.provider === 'gemini' ? 'selected' : ''}>Google Gemini (AI Studio key)</option><option value="openai" ${s.ai.provider === 'openai' ? 'selected' : ''}>OpenAI-compatible</option></select></label>
+    <label class="fld">Key<input id="aik" value="${esc(s.ai.key)}" autocomplete="off"></label>
+    <label class="fld">Model (optional)<input id="aim" value="${esc(s.ai.model)}" placeholder="gemini-2.5-flash or llama-3.3-70b-versatile"></label>
+    <label class="fld">Base URL (OpenAI-compatible only)<input id="aib" value="${esc(s.ai.base)}" placeholder="https://api.groq.com/openai/v1"></label></div>
+  <div class="card"><h2 style="margin-top:0">This device</h2>
+    <p>Storage used: ${est ? fmtBytes(est.usage) + ' of about ' + fmtBytes(est.quota) : 'unknown'}</p>
+    <p>Video export: ${codecs ? `${codecs.container.toUpperCase()} with ${codecs.v} video and ${codecs.a || 'no'} audio` : 'real-time recording (this browser has no WebCodecs encoder)'}</p>
+    <div class="row"><button id="bk">Save backup (settings and scripts)</button><button id="bkm">Backup with all media</button><button id="rs">Restore backup</button></div>
+    ${window.__install ? '<button class="pri" id="inst" style="margin-top:8px">Install as an app</button>' : '<p class="dim" style="font-size:13px">To install: in Chrome on Android, open the menu and choose "Add to Home screen" or "Install app".</p>'}
+    <button class="sm" id="persist" style="margin-top:8px">Ask the browser to keep this data</button></div>
+  </div>
+  <h2>Run it on your own web address (free)</h2><div class="card"><ol><li>Download the app's zip and unzip it.</li><li>On github.com, create a new public repository (for example <code>mega-studio</code>) and upload all the unzipped files (Add file → Upload files).</li><li>Settings → Pages → Source: Deploy from a branch → <code>main</code>, folder <code>/</code>. Save.</li><li>After a minute your app is at <code>https://YOUR-NAME.github.io/mega-studio/</code>. Open it in Chrome on your phone and install it.</li><li>Add that address to your OAuth client's "Authorized JavaScript origins".</li></ol><p class="dim">Cloudflare Pages or Netlify (drag the folder in) work the same way. The app has no server: your videos, keys and scripts stay on your device.</p></div>
+  <h2>Licences</h2><p class="dim" style="font-size:13px">Mediabunny (MPL-2.0), topojson-client (ISC), world-atlas / Natural Earth borders (public domain), flag-icons (MIT), kokoro-js (Apache 2.0) and the Kokoro-82M voice (Apache 2.0), fonts Inter, Oswald, Bebas Neue, Anton, Montserrat, Noto Nastaliq Urdu (SIL Open Font License). Sound effects are generated in code by this app.</p>`;
+  const set = async (fn) => { fn(); await saveSettings(); toast('Saved'); };
+  for (const id of ['apiKey', 'oauthClientId', 'region']) $('#' + id).onchange = (e) => set(() => (s[id] = id === 'region' ? e.target.value.toUpperCase() : e.target.value.trim()));
+  $('#kv').onchange = (e) => set(() => (s.voice.kokoroVoice = e.target.value)); $('#vs').onchange = (e) => set(() => (s.voice.speed = +e.target.value));
+  $('#loud').onchange = (e) => set(() => (s.loudness = +e.target.value)); $('#peak').onchange = (e) => set(() => (s.peak = +e.target.value));
+  $('#wpm').onchange = (e) => set(() => (s.wpm = +e.target.value)); $('#swpm').onchange = (e) => set(() => (s.shortWpm = +e.target.value));
+  $('#aip').onchange = (e) => set(() => (s.ai.provider = e.target.value)); $('#aik').onchange = (e) => set(() => (s.ai.key = e.target.value.trim()));
+  $('#aim').onchange = (e) => set(() => (s.ai.model = e.target.value.trim())); $('#aib').onchange = (e) => set(() => (s.ai.base = e.target.value.trim()));
+  $('#vtest').onclick = async () => { $('#vst').textContent = 'Loading…'; try { const w = await speakToWav('This is your channel voice. No music, just a clear voice and sound effects.', s.voice.kokoroVoice, s.voice.speed, (p) => { if (p.status === 'progress') $('#vst').textContent = `Downloading ${p.file || ''} ${Math.round(p.progress || 0)}%`; }); $('#vst').textContent = `Ready (${(await durationOf(w)).toFixed(1)} s)`; new Audio(URL.createObjectURL(w)).play(); } catch (e) { $('#vst').textContent = 'Failed: ' + e.message; } };
+  $('#bk').onclick = async () => download(new Blob([JSON.stringify(await exportAll(false))], { type: 'application/json' }), `mega-studio-backup-${new Date().toISOString().slice(0, 10)}.json`);
+  $('#bkm').onclick = async () => { toast('Packing media…'); download(new Blob([JSON.stringify(await exportAll(true))], { type: 'application/json' }), `mega-studio-full-${new Date().toISOString().slice(0, 10)}.json`); };
+  $('#rs').onclick = async () => { const f = await pickFile('application/json'); if (!f) return; if (!(await confirmBox('Restore this backup?', 'Records with the same id are replaced by the backup copy.', 'Restore'))) return; await importAll(JSON.parse(await f.text())); await load(); toast('Restored'); render(main); };
+  $('#inst') && ($('#inst').onclick = () => window.__install.prompt());
+  $('#persist').onclick = async () => toast((await navigator.storage?.persist?.()) ? 'The browser will keep this data' : 'The browser did not promise to keep it; save backups');
+}

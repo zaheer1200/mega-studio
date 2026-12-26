@@ -1,0 +1,277 @@
+// Writer: script scenes with visual cues, templates, hooks, live checks against the house rules,
+// a score out of 100, voices for every scene, one-press "Build video", and the upload package
+// (titles, description with chapters, tags, thumbnail).
+import { $, $$, esc, uid, toast, modal, words, fmtTime, copyText, confirmBox, parseLocalDT, localDT } from '../util.js';
+import { S, save, remove, byId, channelOf, newVideo, STAGES, STAGE_LABEL } from '../store.js';
+import { SCRIPT_TEMPLATES, HOOKS, TITLE_PATTERNS, AI_WORDS, BANNED_OPENERS, DESCRIPTION_TEMPLATE, ROLES } from '../knowledge.js';
+import { aiReady, draftScript, draftPackage } from '../ai.js';
+import { sceneSeconds, buildProject } from '../autobuild.js';
+import { speakToWav, durationOf, readAloud, stopReading, startRecording, stopRecording, isRecording, KOKORO_VOICES } from '../audio.js';
+import { blobSet, blobGet } from '../db.js';
+import { loadMap, countryNames, findCountry, fitCamera } from '../map.js';
+import { newProject, newClip } from '../engine.js';
+import { nextSlot } from './queue.js';
+import { go } from '../app.js';
+
+export async function render(main, arg) {
+  const v = arg && byId('videos', arg);
+  if (!v) return list(main);
+  loadMap().then(() => { const dl = $('#cn'); if (dl && !dl.options.length) dl.innerHTML = countryNames().map((n) => `<option value="${esc(n)}">`).join(''); }).catch(() => {});
+  draw(main, v);
+}
+
+function list(main) {
+  const vids = [...S.videos].sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  main.innerHTML = `<div class="view-head"><div><h1>Writer</h1><p class="dim">Scripts with scene-by-scene visuals, checked against your channel rules, then built into a video in one press.</p></div><span class="sp"></span><button class="pri" id="nv">New video</button><button id="paste">Paste a script</button></div>
+  ${vids.length ? `<table><thead><tr><th>Video</th><th>Channel</th><th>Stage</th><th>Length</th></tr></thead><tbody>${vids.map((v) => `<tr data-open="${v.id}" style="cursor:pointer"><td>${esc(v.title || '(untitled)')}</td><td>${esc(channelOf(v)?.name || '')}</td><td><span class="pill">${STAGE_LABEL[v.stage]}</span></td><td>${v.format === 'long' ? 'Long' : 'Short'} · ${fmtTime(v.scenes.reduce((s, sc) => s + sceneSeconds(sc, v.format), 0))}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No videos yet. Start one here or from an idea.</div>'}`;
+  main.onclick = (e) => { const tr = e.target.closest('[data-open]'); if (tr) go('writer', tr.dataset.open); };
+  $('#nv').onclick = async () => { const v = newVideo({ title: '', stage: 'script' }); await save('videos', v); go('writer', v.id); };
+  $('#paste').onclick = async () => {
+    const txt = await modal({ title: 'Paste a script', body: '<p class="dim">Each paragraph becomes a scene. Lines starting with [screen] set the on-screen words; [map] Country sets the map.</p><textarea id="ps" rows="12"></textarea>', actions: [{ label: 'Cancel', value: null }, { label: 'Make video', primary: true, value: (w) => $('#ps', w).value }] });
+    if (!txt) return; const v = newVideo({ stage: 'script', scenes: parsePasted(txt), title: txt.split('\n')[0].slice(0, 80) }); await save('videos', v); go('writer', v.id);
+  };
+}
+export function parsePasted(txt) {
+  return txt.split(/\n\s*\n/).map((para) => {
+    const sc = { id: uid('s_'), vo: '', screen: '', visual: 'text', country: '', sfx: 'none' };
+    for (const line of para.split('\n')) {
+      const m = line.match(/^\s*\[(screen|map|sfx|visual|route)\]\s*(.*)$/i);
+      if (m) { const k = m[1].toLowerCase(); if (k === 'map') { sc.country = m[2].trim(); sc.visual = 'map'; } else if (k === 'route') { sc.country2 = m[2].trim(); } else sc[k] = m[2].trim(); }
+      else sc.vo += (sc.vo ? ' ' : '') + line.trim();
+    }
+    return sc;
+  }).filter((s) => s.vo || s.screen);
+}
+
+// ---------- checks ----------
+export function lint(v) {
+  const out = []; const all = v.scenes.map((s) => s.vo).join(' '); const low = all.toLowerCase();
+  for (const w of AI_WORDS) if (low.includes(w)) out.push(['warn', `Sounds machine-made: "${w}"`]);
+  for (const b of BANNED_OPENERS) if (low.includes(b)) out.push(['bad', `Cut "${b}": no greetings or channel intros`]);
+  v.scenes.forEach((s, i) => { for (const sen of s.vo.split(/(?<=[.!?])\s+/)) if (words(sen) > 26) out.push(['warn', `Scene ${i + 1}: a ${words(sen)}-word sentence; split it`]); });
+  if (/\d{3,}/.test(all)) out.push(['tip', 'Numbers in digits: write them as spoken ("nineteen ninety one") so the voice reads them right']);
+  if (/♪|music|soundtrack/i.test(all)) out.push(['bad', 'Mentions music: your videos use voice and sound effects only']);
+  const t = v.scenes.reduce((s, sc) => s + sceneSeconds(sc, v.format), 0);
+  if (v.format !== 'long' && t > 59) out.push(['bad', `Short runs ${Math.round(t)} s; keep it under 59 s (30-50 s is best)`]);
+  if (v.format === 'long' && t < 480) out.push(['tip', `Long video is ${fmtTime(t)}; 8:00 or more allows mid-roll ads`]);
+  const gaps = v.scenes.filter((s) => !s.screen && !s.country && s.visual !== 'chapter').length; if (gaps) out.push(['warn', `${gaps} scene${gaps > 1 ? 's have' : ' has'} no visual cue`]);
+  if (v.scenes[0] && !/[?!]/.test(v.scenes[0].vo) && words(v.scenes[0].vo) > 30) out.push(['warn', 'Hook: open with a short claim or question']);
+  if (v.scenes.some((s) => /\[check\]/i.test(s.vo))) out.push(['bad', 'Some facts are marked [check]: verify them in two sources']);
+  return out;
+}
+export function score(v) {
+  const L = lint(v); let s = 100; for (const [k] of L) s -= k === 'bad' ? 15 : k === 'warn' ? 5 : 1;
+  const t = v.scenes.reduce((a, sc) => a + sceneSeconds(sc, v.format), 0);
+  const cad = t / Math.max(1, v.scenes.filter((x) => x.screen || x.country).length); if (cad > (v.format === 'long' ? 10 : 4)) s -= 8;
+  if (!v.title) s -= 6; if (!v.keyword) s -= 4; if (!v.scenes.length) s = 0;
+  return Math.max(0, Math.min(100, Math.round(s)));
+}
+function titleScore(t, kw) {
+  let s = 5; const L = t.length; if (L <= 60) s += 1.5; if (L > 70) s -= 2; if (L < 25) s -= 1;
+  if (kw && t.toLowerCase().includes(kw.toLowerCase().split(' ')[0])) s += 1.2; if (kw && t.toLowerCase().indexOf(kw.toLowerCase().split(' ')[0]) < 15) s += 0.5;
+  if (/\?|why|how|what if|secret|strange|nobody|never|truth|day/i.test(t)) s += 1; if (/\d/.test(t)) s += 0.5; if (/!!|SHOCKING|YOU WON'T BELIEVE/i.test(t)) s -= 2;
+  return Math.max(1, Math.min(10, +s.toFixed(1)));
+}
+
+// ---------- page ----------
+function draw(main, v) {
+  const ch = channelOf(v); const total = v.scenes.reduce((s, sc) => s + sceneSeconds(sc, v.format), 0); const L = lint(v); const sc = score(v);
+  main.innerHTML = `
+  <div class="view-head"><div style="flex:1;min-width:240px"><input id="title" value="${esc(v.title)}" placeholder="Working title" style="font:700 22px Oswald,Inter,sans-serif;background:transparent;border-color:transparent;padding-left:0"></div>
+    <button id="back">All videos</button><button class="danger" id="delv">Delete</button></div>
+  <div class="g3" style="margin-bottom:10px">
+    <label class="fld">Channel<select id="ch">${S.channels.map((c) => `<option value="${c.id}" ${c.id === v.channelId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+    <label class="fld">Format<select id="fmt"><option value="short" ${v.format !== 'long' ? 'selected' : ''}>Short (9:16)</option><option value="long" ${v.format === 'long' ? 'selected' : ''}>Long (16:9)</option></select></label>
+    <label class="fld">Stage<select id="stage">${STAGES.map((s) => `<option value="${s}" ${s === v.stage ? 'selected' : ''}>${STAGE_LABEL[s]}</option>`).join('')}</select></label>
+    <label class="fld">Target keyword<input id="kw" value="${esc(v.keyword)}"></label>
+    <label class="fld" style="grid-column:span 2">Angle (your own point of view)<input id="angle" value="${esc(v.angle)}"></label>
+  </div>
+  <div class="tabs" id="wtabs"><button data-t="script" class="on">Script</button><button data-t="pack">Titles and description</button><button data-t="upload">Upload settings</button><button data-t="check">Checklists</button></div>
+  <section id="t-script">
+    <div class="row" style="margin-bottom:8px">
+      <span class="pill">${v.scenes.length} scenes · ${words(v.scenes.map((s) => s.vo).join(' '))} words · ${fmtTime(total)}</span>
+      <span class="pill" style="color:${sc >= 80 ? 'var(--ok)' : sc >= 60 ? 'var(--warn)' : 'var(--acc)'}">Script score ${sc}/100</span>
+      <span class="sp"></span>
+      <select id="tpl" style="width:auto"><option value="">Template…</option>${Object.keys(SCRIPT_TEMPLATES).map((k) => `<option value="${k}">${{ long: 'Long video (8 min)', short: 'Short (30-50 s)', dawn: 'Daily Dawn recap (60 s)', sleep: 'Sleep documentary' }[k]}</option>`).join('')}</select>
+      <button id="hook">Hooks</button>
+      ${aiReady() ? '<button id="ai">Draft with my AI key</button>' : ''}
+      <button id="listen">Listen</button>
+    </div>
+    <datalist id="cn"></datalist>
+    <div id="scenes">${v.scenes.map((s, i) => sceneRow(s, i, v)).join('') || '<div class="empty">No scenes yet. Pick a template, paste a script, or add a scene.</div>'}</div>
+    <div class="row" style="margin:10px 0"><button id="addsc">+ Scene</button><button id="voices">Make all voices</button><span class="sp"></span><button class="pri" id="build">${v.projectId ? 'Rebuild video' : 'Build video'}</button>${v.projectId ? '<button id="open">Open in Studio</button>' : ''}</div>
+    <div class="card"><h3 style="margin-top:0">Checks</h3><ul class="lint">${L.map(([k, t]) => `<li style="color:${k === 'bad' ? '#ff8a80' : k === 'warn' ? 'var(--warn)' : 'var(--dim)'}">${esc(t)}</li>`).join('') || '<li style="color:var(--ok)">Nothing to fix.</li>'}</ul></div>
+  </section>
+  <section id="t-pack" hidden>${packTab(v)}</section>
+  <section id="t-upload" hidden>${uploadTab(v)}</section>
+  <section id="t-check" hidden>${checkTab(v)}</section>`;
+  bind(main, v);
+}
+function sceneRow(s, i, v) {
+  const secs = sceneSeconds(s, v.format);
+  return `<div class="scene" data-i="${i}"><div class="n">${i + 1}</div>
+    <div><textarea data-f="vo" rows="3" placeholder="What the voice says">${esc(s.vo)}</textarea>
+      <div class="row" style="margin-top:4px;font-size:12px"><span class="dim">${words(s.vo)} words · ${secs.toFixed(1)} s</span>${s.voiceBlobId ? '<span class="pill" style="color:var(--ok)">voice ready</span><button class="sm" data-a="playv">▶</button>' : ''}
+      <button class="sm" data-a="tts">${s.voiceBlobId ? 'Remake voice' : 'Make voice'}</button><button class="sm" data-a="rec">${isRecording() ? 'Stop' : 'Record'}</button><span class="sp"></span>
+      <button class="sm ghost" data-a="up" title="Move up">↑</button><button class="sm ghost" data-a="down" title="Move down">↓</button><button class="sm ghost" data-a="del" title="Remove">×</button></div></div>
+    <div><input data-f="screen" value="${esc(s.screen || '')}" placeholder="On-screen words" style="margin-bottom:4px">
+      <div class="g2"><select data-f="visual">${['text', 'map', 'chapter', 'counter', 'image'].map((x) => `<option ${x === s.visual ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      <select data-f="sfx">${['none', 'whoosh', 'pop', 'thud', 'impact', 'ping', 'ticks', 'riser', 'soft', 'glitch', 'ding'].map((x) => `<option ${x === s.sfx ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+      <div class="g2" style="margin-top:4px"><input data-f="country" list="cn" value="${esc(s.country || '')}" placeholder="Map country"><input data-f="country2" list="cn" value="${esc(s.country2 || '')}" placeholder="Route to"></div></div></div>`;
+}
+function packTab(v) {
+  const ch = channelOf(v); const kw = v.keyword || v.title || 'this';
+  const gen = TITLE_PATTERNS.map((p) => p.replace('{K}', kw.replace(/\b\w/g, (c) => c.toUpperCase())).replace('{n}', v.format === 'long' ? '8' : '60'));
+  const titles = [...new Set([...(v.titles || []), ...gen])];
+  return `<div class="row"><button id="aipack" ${aiReady() ? '' : 'hidden'}>Write titles and description with my AI key</button><button id="desc">Build description</button><button id="thumb">Make thumbnail</button></div>
+    <h3>Titles (scored 1-10: length, keyword, curiosity, honesty)</h3>
+    <table><tbody>${titles.slice(0, 16).map((t) => `<tr><td>${esc(t)}</td><td style="width:60px"><b>${titleScore(t, v.keyword)}</b></td><td style="width:70px">${t.length} ch</td><td style="width:70px"><button class="sm" data-usetitle="${esc(t)}">Use</button></td></tr>`).join('')}</tbody></table>
+    <label class="fld" style="margin-top:12px">Description<textarea id="descr" rows="12">${esc(v.description || '')}</textarea></label>
+    <label class="fld">Tags (comma separated, a few only)<input id="tags" value="${esc(v.tags || '')}"></label>
+    <label class="fld">Pinned comment<input id="pinned" value="${esc(v.pinned || '')}"></label>
+    <label class="fld">Thumbnail idea (one subject, 1-3 words)<input id="thumbBrief" value="${esc(v.thumbBrief || '')}"></label>
+    <div class="row"><button id="copyd">Copy description</button><button id="copyt">Copy tags</button></div>`;
+}
+function uploadTab(v) {
+  return `<div class="g2">
+    <label class="fld">Privacy<select id="priv">${['private', 'unlisted', 'public'].map((p) => `<option ${p === v.privacy ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
+    <label class="fld">Publish time (leave empty to publish on upload)<input type="datetime-local" id="pub" value="${esc(v.publishAt || '')}"></label>
+    <label class="fld">Category<select id="cat"><option value="27">Education</option><option value="22" ${v.categoryId === '22' ? 'selected' : ''}>People & Blogs</option><option value="24" ${v.categoryId === '24' ? 'selected' : ''}>Entertainment</option><option value="28" ${v.categoryId === '28' ? 'selected' : ''}>Science & Technology</option><option value="25" ${v.categoryId === '25' ? 'selected' : ''}>News & Politics</option></select></label>
+    <label class="fld">Language<input id="lang" value="${esc(v.lang || 'en')}"></label>
+  </div>
+  <label class="row"><input type="checkbox" id="kids" ${v.madeForKids ? 'checked' : ''}> Made for kids</label>
+  <label class="row"><input type="checkbox" id="synth" ${v.synthetic ? 'checked' : ''}> Contains realistic altered or synthetic content (YouTube label)</label>
+  <label class="row"><input type="checkbox" id="caps" ${v.uploadCaptions !== false ? 'checked' : ''}> Upload captions from the voice text</label>
+  <div class="row" style="margin-top:10px"><button id="slot">Use next free slot</button><button class="pri" id="toQueue">Go to the upload queue</button></div>
+  <p class="dim">A publish time uploads the video as private and YouTube makes it public at that time, even when this app is closed.</p>`;
+}
+function checkTab(v) {
+  v.checklist ||= {};
+  return ROLES.filter((r) => ['script', 'pack', 'edit', 'upload'].includes(r.id)).map((r) => `<div class="card" style="margin-bottom:10px"><h3 style="margin-top:0">${esc(r.name)}</h3><ul class="check">${r.check.map((c, i) => { const k = r.id + i; return `<li><label class="row" style="align-items:flex-start"><input type="checkbox" data-ck="${k}" ${v.checklist[k] ? 'checked' : ''}> <span>${esc(c)}</span></label></li>`; }).join('')}</ul></div>`).join('');
+}
+
+function bind(main, v) {
+  const persist = async () => { await save('videos', v); };
+  const refresh = () => draw(main, v);
+  $('#back').onclick = () => go('writer');
+  $('#delv').onclick = async () => { if (await confirmBox('Delete this video?', 'Its script and settings are removed from this device. A built project stays in the Studio.', 'Delete', true)) { await remove('videos', v.id); go('writer'); } };
+  $('#title').onchange = (e) => { v.title = e.target.value; persist(); };
+  $('#ch').onchange = (e) => { v.channelId = e.target.value; persist(); };
+  $('#fmt').onchange = (e) => { v.format = e.target.value; persist(); refresh(); };
+  $('#stage').onchange = (e) => { v.stage = e.target.value; persist(); };
+  $('#kw').onchange = (e) => { v.keyword = e.target.value; persist(); };
+  $('#angle').onchange = (e) => { v.angle = e.target.value; persist(); };
+  $$('#wtabs button').forEach((b) => (b.onclick = () => { $$('#wtabs button').forEach((x) => x.classList.toggle('on', x === b)); for (const s of ['script', 'pack', 'upload', 'check']) $('#t-' + s).hidden = s !== b.dataset.t; }));
+  // scenes
+  $('#scenes').addEventListener('change', (e) => { const row = e.target.closest('.scene'); if (!row) return; const s = v.scenes[+row.dataset.i]; const f = e.target.dataset.f; if (!f) return; s[f] = e.target.value; if (f === 'vo' && s.voiceBlobId) { s.voiceStale = true; } if (f === 'country' && e.target.value && s.visual === 'text') s.visual = 'map'; persist(); if (f === 'vo' || f === 'visual' || f === 'country') refresh(); });
+  $('#scenes').addEventListener('click', async (e) => {
+    const a = e.target.dataset.a; if (!a) return; const row = e.target.closest('.scene'); const i = +row.dataset.i; const s = v.scenes[i];
+    if (a === 'del') { v.scenes.splice(i, 1); await persist(); refresh(); }
+    if (a === 'up' && i > 0) { [v.scenes[i - 1], v.scenes[i]] = [v.scenes[i], v.scenes[i - 1]]; await persist(); refresh(); }
+    if (a === 'down' && i < v.scenes.length - 1) { [v.scenes[i + 1], v.scenes[i]] = [v.scenes[i], v.scenes[i + 1]]; await persist(); refresh(); }
+    if (a === 'playv') { const b = await blobGet(s.voiceBlobId); if (b) new Audio(URL.createObjectURL(b)).play(); }
+    if (a === 'tts') { await voiceFor([s], v); refresh(); }
+    if (a === 'rec') { if (isRecording()) { const b = await stopRecording(); const id = uid('a_'); await blobSet(id, b); s.voiceBlobId = id; s.voiceDur = await durationOf(b); s.voiceStale = false; await persist(); refresh(); } else { try { await startRecording(); e.target.textContent = 'Stop'; toast('Recording… press Stop when done'); } catch (er) { toast('Microphone not available: ' + er.message); } } }
+  });
+  $('#addsc').onclick = async () => { v.scenes.push({ id: uid('s_'), vo: '', screen: '', visual: 'text', sfx: 'none' }); await persist(); refresh(); };
+  $('#tpl').onchange = async (e) => {
+    const k = e.target.value; if (!k) return;
+    if (v.scenes.some((s) => s.vo) && !(await confirmBox('Replace the scenes?', 'The template replaces the current scenes.', 'Replace'))) return;
+    v.scenes = SCRIPT_TEMPLATES[k].map(([n, d, vis]) => ({ id: uid('s_'), vo: '', hint: d, screen: n === 'Chapter 1' ? '' : '', title: n, visual: vis, sfx: 'none', placeholder: `${n}: ${d}` }));
+    if (k === 'long' || k === 'sleep') v.format = 'long'; else v.format = 'short';
+    await persist(); refresh();
+    $$('#scenes textarea').forEach((t, i) => (t.placeholder = v.scenes[i].placeholder));
+  };
+  $('#hook').onclick = async () => {
+    const topic = v.keyword || v.title || 'this';
+    const opts = Object.entries(HOOKS).flatMap(([k, arr]) => arr.map((h) => h.replace(/\{topic\}/g, topic).replace(/\{Topic\}/g, topic[0].toUpperCase() + topic.slice(1)).replace('{n}', '5').replace('{year}', '1991').replace('{date}', 'the twenty sixth of December').replace('{a}', 'the borders').replace('{b}', 'the people')));
+    const pick = await modal({ title: 'Hooks', wide: true, body: `<p class="dim">Pick one, then make it yours. A claim or question before second 5, answered only at the end.</p>${opts.map((o, i) => `<div class="row" style="border-bottom:1px solid var(--line);padding:6px 0"><span style="flex:1">${esc(o)}</span><button class="sm" data-h="${i}">Use</button></div>`).join('')}`, actions: [{ label: 'Close', value: null }], onOpen: (w, close) => (w.onclick = (e) => { if (e.target.dataset.h != null) close(opts[+e.target.dataset.h]); }) });
+    if (pick) { if (!v.scenes.length) v.scenes.push({ id: uid('s_'), vo: '', visual: 'text', sfx: 'none' }); v.scenes[0].vo = pick + (v.scenes[0].vo ? ' ' + v.scenes[0].vo : ''); await persist(); refresh(); }
+  };
+  $('#ai') && ($('#ai').onclick = async () => {
+    const tplKey = /dawn/i.test(channelOf(v)?.name) ? 'dawn' : v.format === 'long' ? 'long' : 'short';
+    const b = $('#ai'); b.disabled = true; b.textContent = 'Writing…';
+    try { const r = await draftScript(v, channelOf(v), tplKey); v.scenes = (r.scenes || []).map((s) => ({ id: uid('s_'), vo: s.vo || '', screen: s.screen || '', visual: s.visual || 'text', country: s.country || '', country2: s.country2 || '', sfx: s.sfx || 'none' })); v.titles = r.titles || v.titles; v.sources = r.sources; if (!v.title && v.titles?.[0]) v.title = v.titles[0]; v.stage = 'script'; await persist(); refresh(); toast('Draft ready. Read it, fix facts marked [check], and make it yours.'); }
+    catch (e) { toast('AI draft failed: ' + e.message, 6000); b.disabled = false; b.textContent = 'Draft with my AI key'; }
+  });
+  $('#listen').onclick = (e) => { if (e.target.textContent === 'Stop') { stopReading(); e.target.textContent = 'Listen'; return; } if (readAloud(v.scenes.map((s) => s.vo).join(' '), v.format === 'long' ? 1 : 1.1)) e.target.textContent = 'Stop'; else toast('This browser has no read-aloud voice'); };
+  $('#voices').onclick = async () => { await voiceFor(v.scenes.filter((s) => s.vo && (!s.voiceBlobId || s.voiceStale)), v); refresh(); };
+  $('#build').onclick = async () => {
+    const missing = v.scenes.filter((s) => s.vo && (!s.voiceBlobId || s.voiceStale)).length;
+    if (missing && !(await confirmBox('Build without all voices?', `${missing} scene${missing > 1 ? 's have' : ' has'} no up-to-date voice. The video is timed by word count and the voice clips stay empty until you make them. Make the voices first for exact timing.`, 'Build anyway'))) return;
+    const p = await buildProject(v, channelOf(v));
+    if (v.projectId) p.id = v.projectId; await save('projects', p); v.projectId = p.id; if (['idea', 'script', 'voice'].includes(v.stage)) v.stage = 'edit'; await persist(); go('studio', p.id);
+  };
+  $('#open') && ($('#open').onclick = () => go('studio', v.projectId));
+  // package tab
+  main.addEventListener('click', async (e) => { const t = e.target.dataset.usetitle; if (t) { v.title = t; await persist(); $('#title').value = t; toast('Title set'); } });
+  $('#aipack').onclick = async () => { try { const r = await draftPackage(v, channelOf(v)); v.titles = r.titles; v.description = r.description; v.tags = (r.tags || []).join(', '); v.pinned = r.pinned; v.thumbBrief = r.thumb; await persist(); refresh(); $$('#wtabs button')[1].click(); } catch (er) { toast('AI failed: ' + er.message, 6000); } };
+  $('#desc').onclick = async () => { v.description = buildDescription(v); await persist(); $('#descr').value = v.description; };
+  $('#descr').onchange = (e) => { v.description = e.target.value; persist(); };
+  $('#tags').onchange = (e) => { v.tags = e.target.value; persist(); };
+  $('#pinned').onchange = (e) => { v.pinned = e.target.value; persist(); };
+  $('#thumbBrief').onchange = (e) => { v.thumbBrief = e.target.value; persist(); };
+  $('#copyd').onclick = () => copyText(v.description || ''); $('#copyt').onclick = () => copyText(v.tags || '');
+  $('#thumb').onclick = async () => { const p = await thumbProject(v); go('studio', p.id); };
+  // upload tab
+  const up = { priv: 'privacy', pub: 'publishAt', cat: 'categoryId', lang: 'lang' };
+  for (const [id, k] of Object.entries(up)) $('#' + id).onchange = (e) => { v[k] = e.target.value; persist(); };
+  $('#kids').onchange = (e) => { v.madeForKids = e.target.checked; persist(); };
+  $('#synth').onchange = (e) => { v.synthetic = e.target.checked; persist(); };
+  $('#caps').onchange = (e) => { v.uploadCaptions = e.target.checked; persist(); };
+  $('#slot').onclick = async () => { const s = nextSlot(channelOf(v), v.format); if (!s) return toast('This channel has no posting slots for this format. Add them in Channels.'); v.publishAt = localDT(s); await persist(); $('#pub').value = v.publishAt; toast('Slot set: ' + s.toLocaleString()); };
+  $('#toQueue').onclick = () => go('queue');
+  // checklists
+  $('#t-check').onchange = (e) => { const k = e.target.dataset.ck; if (k) { v.checklist[k] = e.target.checked; persist(); } };
+}
+
+export async function voiceFor(scenes, v) {
+  if (!scenes.length) return toast('Every scene already has a voice');
+  const ch = channelOf(v); const voice = ch?.voice || S.settings.voice.kokoroVoice;
+  const wrap = document.createElement('div'); wrap.className = 'modal-wrap';
+  wrap.innerHTML = `<div class="modal"><h2>Making voices</h2><p class="dim">Voice: ${esc(KOKORO_VOICES[voice] || voice)}. The first time, the free voice model (about 90 MB) downloads once and is then kept on this device.</p><div class="bar" style="height:12px"><i id="vb" style="width:0%"></i></div><p id="vt" class="dim"></p></div>`;
+  document.body.appendChild(wrap);
+  try {
+    let i = 0;
+    for (const s of scenes) {
+      $('#vt', wrap).textContent = `Scene ${++i} of ${scenes.length}`;
+      const wav = await speakToWav(s.vo, voice, (v.format === 'long' ? 0.97 : 1.1) * (S.settings.voice.speed || 1), (p) => { if (p.status === 'progress' && p.file) { $('#vt', wrap).textContent = `Downloading the voice model: ${p.file} ${Math.round(p.progress || 0)}%`; } });
+      const id = uid('a_'); await blobSet(id, wav); s.voiceBlobId = id; s.voiceDur = await durationOf(wav); s.voiceStale = false;
+      $('#vb', wrap).style.width = Math.round(i / scenes.length * 100) + '%';
+    }
+    if (v.stage === 'script') v.stage = 'voice';
+    await save('videos', v); toast('Voices ready');
+  } catch (e) { toast('Voice failed: ' + e.message + '. Check the internet connection the first time (the model downloads once).', 8000); }
+  finally { wrap.remove(); }
+}
+
+export function buildDescription(v) {
+  const ch = channelOf(v); let t = 0; const chapters = [];
+  v.scenes.forEach((s, i) => { if (i === 0 || s.visual === 'chapter') chapters.push(`${fmtTime(t)} ${s.visual === 'chapter' ? (s.screen || s.title || 'Chapter') : 'Intro'}`); t += sceneSeconds(s, v.format); });
+  const first = v.scenes[0]?.vo || ''; const hook = (v.angle ? `${first.split(/(?<=[.!?])\s/)[0]} ${v.angle}.` : first.split(/(?<=[.!?])\s/).slice(0, 2).join(' ')).trim();
+  const tags = (v.keyword || v.title || '').toLowerCase().split(/\s+/).filter((w) => w.length > 3).slice(0, 3).map((w) => '#' + w.replace(/[^a-z0-9]/g, ''));
+  return DESCRIPTION_TEMPLATE.replace('{hook}', hook || v.title)
+    .replace('{question}', 'What should we map next? Tell us in the comments.')
+    .replace('{chapters}', v.format === 'long' && chapters.length >= 3 ? chapters.join('\n') : '(chapters appear for long videos with 3 or more chapter scenes)')
+    .replace('{sources}', (v.sources || []).join('; ') || 'add your sources here')
+    .replace('{voice}', v.scenes.some((s) => s.voiceBlobId) ? 'AI voice (Kokoro, Apache 2.0)' : 'my own voice')
+    .replace('{hashtags}', tags.join(' ')) + (ch?.contact ? `\n\nBusiness: ${ch.contact}` : '');
+}
+
+export async function thumbProject(v, template = 'map') {
+  await loadMap().catch(() => {});
+  const ch = channelOf(v); const br = ch?.brand || {};
+  const p = newProject({ format: 'thumb', kind: 'thumb', name: (v.title || 'Thumbnail') + ' (thumbnail)', channelId: v.channelId, videoId: v.id });
+  const T = (n) => p.tracks.find((t) => t.name === n); const W = p.w, H = p.h;
+  const words3 = (v.thumbBrief || v.scenes[0]?.screen || v.title || 'TITLE').split(/\s+/).slice(0, 3).join(' ').toUpperCase();
+  T('Background').clips.push(newClip('solid', p, { start: 0, dur: 1, fill: { a: br.bg2 || '#1c2430', b: br.bg || '#0e1116', grad: 'radial' } }));
+  const country = v.scenes.find((s) => s.country && findCountry(s.country))?.country;
+  if (country && template === 'map') {
+    const cam = fitCamera(country, W, H, 0.08); cam.zoom += Math.log2(0.6); const m = newClip('map', p, { start: 0, dur: 1, map: { style: 'night', hl: [{ name: findCountry(country).name, fill: 'flag', at: -1, raise: true, pulse: false }], dim: true } });
+    Object.assign(m.props, cam, { x: W * 0.68 }); m.anim = { in: { type: 'none', dur: 0 }, out: { type: 'none', dur: 0 } }; T('Media').clips.push(m);
+  }
+  T('Text').clips.push(newClip('text', p, { start: 0, dur: 1, text: { value: words3.replace(/^(\S+)/, '*$1*'), font: 'Anton', size: 150, color: '#ffffff', accent: br.accent || '#ffcc00', strokeW: 14, stroke: '#000000', shadow: 1, align: 'left', maxW: 0.5, lineH: 1 }, props: { x: W * 0.06, y: H * 0.5 }, anim: { in: { type: 'none', dur: 0 }, out: { type: 'none', dur: 0 } } }));
+  T('Graphics').clips.push(newClip('adjust', p, { start: 0, dur: 1, fx: { vignette: 0.45, sat: 1.15, contrast: 1.08 } }));
+  await save('projects', p); v.thumbProjectId = p.id; await save('videos', v);
+  return p;
+}

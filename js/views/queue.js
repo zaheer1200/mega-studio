@@ -1,0 +1,160 @@
+// Queue: a free Buffer for YouTube. Every channel has posting slots; videos move through
+// stages on a board, sit on a week calendar, and upload (now or scheduled) with your press.
+// Autopilot makes the day's videos from your idea bank: script (with your AI key, or a
+// template to fill), voices, build, export. Scheduled videos are published by YouTube itself.
+import { $, $$, esc, toast, modal, fmtBytes, fmtTime, localDate, localDT, parseLocalDT, uid, confirmBox } from '../util.js';
+import { S, save, byId, channelOf, newVideo, STAGES, STAGE_LABEL } from '../store.js';
+import { blobGet, blobSet } from '../db.js';
+import { signIn, tokenFor, uploadVideo, setThumbnail, addToPlaylist, uploadCaptions } from '../youtube.js';
+import { exportVideo, srt, captionItemsOf } from '../export.js';
+import { buildProject } from '../autobuild.js';
+import { aiReady, draftScript } from '../ai.js';
+import { SCRIPT_TEMPLATES } from '../knowledge.js';
+import { go } from '../app.js';
+
+export function slotsOn(ch, day, format) { return (ch.slots?.[format === 'long' ? 'long' : 'short'] || []).map((hm) => { const [h, m] = hm.split(':').map(Number); const d = new Date(day); d.setHours(h, m, 0, 0); return d; }); }
+const taken = (ch) => new Set(S.videos.filter((v) => v.channelId === ch.id && v.publishAt).map((v) => parseLocalDT(v.publishAt).getTime()));
+export function nextSlot(ch, format, after = new Date(Date.now() + 20 * 60000)) {
+  if (!ch) return null; const used = taken(ch);
+  for (let i = 0; i < 60; i++) { const day = new Date(after); day.setDate(day.getDate() + i); for (const s of slotsOn(ch, day, format)) if (s > after && !used.has(s.getTime())) return s; }
+  return null;
+}
+
+let tab = 'board', weekOff = 0;
+export async function render(main) {
+  main.innerHTML = `<div class="view-head"><div><h1>Queue</h1><p class="dim">Plan, schedule and upload for every channel. Nothing goes to YouTube until you press Upload.</p></div><span class="sp"></span>
+    <button id="auto" class="pri">Autopilot: make today's videos</button><button id="nv">New video</button></div>
+    <div class="tabs" id="qt">${[['board', 'Board'], ['cal', 'Calendar'], ['up', 'Ready to upload'], ['log', 'Upload log']].map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="qb"></div>`;
+  $$('#qt button').forEach((b) => (b.onclick = () => { tab = b.dataset.t; render(main); }));
+  $('#nv').onclick = async () => { const v = newVideo({ stage: 'idea' }); await save('videos', v); go('writer', v.id); };
+  $('#auto').onclick = () => autopilot(main);
+  const body = $('#qb');
+  if (tab === 'board') board(body); if (tab === 'cal') calendar(body, main); if (tab === 'up') uploads(body, main); if (tab === 'log') log(body);
+}
+function vcard(v) {
+  const ch = channelOf(v);
+  return `<div class="vcard" data-v="${v.id}" style="border-left:3px solid ${esc(ch?.color || '#666')}"><b>${esc(v.title || '(untitled)')}</b><div class="dim" style="font-size:12px">${esc(ch?.name || '')} · ${v.format === 'long' ? 'Long' : 'Short'}${v.publishAt ? ' · ' + parseLocalDT(v.publishAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : ''}${v.exportBlobId ? ' · file ready' : ''}</div></div>`;
+}
+function board(el) {
+  el.innerHTML = `<div class="kanban">${STAGES.map((s) => { const vs = S.videos.filter((v) => v.stage === s).sort((a, b) => (a.publishAt || '9').localeCompare(b.publishAt || '9')); return `<div class="col"><div class="row"><b>${STAGE_LABEL[s]}</b><span class="sp"></span><span class="pill">${vs.length}</span></div>${vs.map(vcard).join('')}</div>`; }).join('')}</div>`;
+  el.onclick = (e) => { const c = e.target.closest('[data-v]'); if (c) go('writer', c.dataset.v); };
+}
+function calendar(el, main) {
+  const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - ((start.getDay() + 6) % 7) + weekOff * 7);
+  const days = [...Array(7)].map((_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
+  const today = localDate();
+  el.innerHTML = `<div class="row" style="margin-bottom:8px"><button id="pw">◀ Week</button><button id="tw">This week</button><button id="nw">Week ▶</button><span class="dim">${days[0].toLocaleDateString()} to ${days[6].toLocaleDateString()}</span></div>
+  <div class="cal">${days.map((d) => {
+    const ds = localDate(d); const items = [];
+    for (const ch of S.channels.filter((c) => c.status !== 'paused')) for (const fmt of ['long', 'short']) for (const s of slotsOn(ch, d, fmt)) {
+      const v = S.videos.find((x) => x.channelId === ch.id && x.publishAt && parseLocalDT(x.publishAt).getTime() === s.getTime());
+      items.push({ s, html: v ? `<div class="slot" data-v="${v.id}" style="border-left-color:${esc(ch.color)}"><b>${s.toTimeString().slice(0, 5)}</b> ${esc(v.title || '(untitled)')}<div class="dim">${esc(ch.name)} · ${STAGE_LABEL[v.stage]}</div></div>` : `<div class="slot free" data-free="${ch.id}|${fmt}|${localDT(s)}" style="border-left-color:${esc(ch.color)}"><b>${s.toTimeString().slice(0, 5)}</b> Free ${fmt} slot<div class="dim">${esc(ch.name)}</div></div>` });
+    }
+    for (const v of S.videos.filter((x) => x.publishAt && x.publishAt.startsWith(ds))) if (!items.some((i) => i.html.includes(v.id))) items.push({ s: parseLocalDT(v.publishAt), html: `<div class="slot" data-v="${v.id}"><b>${v.publishAt.slice(11)}</b> ${esc(v.title || '(untitled)')}<div class="dim">off-slot</div></div>` });
+    items.sort((a, b) => a.s - b.s);
+    return `<div class="day ${ds === today ? 'today' : ''}"><b>${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</b>${items.map((i) => i.html).join('')}</div>`;
+  }).join('')}</div><p class="dim">Tap a free slot to put a video there. Slots come from each channel's settings.</p>`;
+  $('#pw').onclick = () => { weekOff--; render(main); }; $('#nw').onclick = () => { weekOff++; render(main); }; $('#tw').onclick = () => { weekOff = 0; render(main); };
+  el.onclick = async (e) => {
+    const v = e.target.closest('[data-v]'); if (v) return go('writer', v.dataset.v);
+    const f = e.target.closest('[data-free]'); if (!f) return;
+    const [chId, fmt, at] = f.dataset.free.split('|');
+    const pool = S.videos.filter((x) => x.channelId === chId && !x.publishAt && x.format === fmt && x.stage !== 'published');
+    const pick = await modal({ title: 'Fill this slot', body: pool.length ? pool.map((x) => `<div class="vcard" data-pick="${x.id}">${esc(x.title || '(untitled)')} <span class="dim">· ${STAGE_LABEL[x.stage]}</span></div>`).join('') : '<p class="dim">No unscheduled videos of this format for this channel.</p>', actions: [{ label: 'Cancel', value: null }, { label: 'New video here', value: 'new', primary: true }], onOpen: (w, close) => (w.onclick = (ev) => { const p = ev.target.closest('[data-pick]'); if (p) close(p.dataset.pick); }) });
+    if (!pick) return;
+    if (pick === 'new') { const nv = newVideo({ channelId: chId, format: fmt, publishAt: at, stage: 'idea' }); await save('videos', nv); go('writer', nv.id); }
+    else { const x = byId('videos', pick); x.publishAt = at; await save('videos', x); render(main); }
+  };
+}
+function uploads(el, main) {
+  const ready = S.videos.filter((v) => ['ready', 'thumbnail', 'edit'].includes(v.stage) && v.exportBlobId).sort((a, b) => (a.publishAt || '9').localeCompare(b.publishAt || '9'));
+  const today = S.settings.uploadsToday.date === localDate() ? S.settings.uploadsToday.n : 0;
+  el.innerHTML = `<div class="row" style="margin-bottom:10px"><span class="pill">Uploaded today: ${today}</span><span class="dim" style="font-size:13px">Google sets a daily upload limit for each Cloud project; the Cloud console shows yours.</span><span class="sp"></span>${ready.length > 1 ? `<button class="pri" id="all">Upload all ${ready.length}…</button>` : ''}</div>
+  ${ready.length ? `<div class="grid">${ready.map((v) => { const ch = channelOf(v); return `<div class="card"><h3 style="margin-top:0">${esc(v.title || '(untitled)')}</h3><p class="dim">${esc(ch?.name)} · ${v.format === 'long' ? 'Long' : 'Short'} · ${fmtTime(v.exportMeta?.dur || 0)} · ${fmtBytes(v.exportMeta?.size || 0)}<br>${v.publishAt ? 'Scheduled for ' + parseLocalDT(v.publishAt).toLocaleString() : 'Publishes as ' + v.privacy + ' on upload'}<br>${v.thumbBlobId ? 'Thumbnail ready' : 'No thumbnail yet'} · ${tokenFor(ch?.id) ? 'Signed in' : 'Sign-in needed'}</p><div class="row"><button class="pri sm" data-up="${v.id}">Check and upload</button><button class="sm" data-dl="${v.id}">Save file</button><button class="sm" data-ed="${v.id}">Edit</button></div></div>`; }).join('')}</div>` : '<div class="empty">No exported videos waiting. Export a video in the Studio and it appears here.</div>'}`;
+  el.onclick = async (e) => {
+    const d = e.target.dataset;
+    if (d.up) { await uploadOne(byId('videos', d.up)); render(main); }
+    if (d.ed) go('writer', d.ed);
+    if (d.dl) { const v = byId('videos', d.dl); const b = await blobGet(v.exportBlobId); const { download } = await import('../util.js'); download(b, (v.title || 'video').replace(/[^\w-]+/g, '-') + (v.exportMeta?.ext || '.mp4')); }
+    if (e.target.id === 'all') { if (!(await confirmBox(`Upload ${ready.length} videos?`, ready.map((v) => `• ${esc(v.title)} (${esc(channelOf(v)?.name)}) ${v.publishAt ? 'scheduled ' + parseLocalDT(v.publishAt).toLocaleString() : v.privacy}`).join('<br>') + '<br><br>Each goes to its own channel with its title, description, tags, thumbnail and time as shown in the Writer.', 'Upload all'))) return; for (const v of ready) { const ok = await uploadOne(v, true); if (!ok) break; } render(main); }
+  };
+}
+function packageHtml(v) {
+  const ch = channelOf(v);
+  return `<table><tbody>
+    <tr><th>Channel</th><td>${esc(ch?.name)}</td></tr><tr><th>Title</th><td>${esc(v.title)} <span class="dim">(${v.title.length}/100)</span></td></tr>
+    <tr><th>Description</th><td><pre style="max-height:160px;overflow:auto;margin:0">${esc(v.description || '(empty)')}</pre></td></tr>
+    <tr><th>Tags</th><td>${esc(v.tags || '(none)')}</td></tr><tr><th>Privacy</th><td>${v.publishAt ? 'Private until ' + parseLocalDT(v.publishAt).toLocaleString() + ', then public' : esc(v.privacy)}</td></tr>
+    <tr><th>Made for kids</th><td>${v.madeForKids ? 'Yes' : 'No'}</td></tr><tr><th>Synthetic label</th><td>${v.synthetic ? 'Yes' : 'No'}</td></tr>
+    <tr><th>Thumbnail</th><td>${v.thumbBlobId ? 'Yes' : 'No'}</td></tr><tr><th>Playlist</th><td>${esc(ch?.playlistId || 'None')}</td></tr><tr><th>File</th><td>${esc(v.exportMeta?.container?.toUpperCase() || '')} ${v.exportMeta?.w}×${v.exportMeta?.h}, ${fmtBytes(v.exportMeta?.size || 0)}</td></tr>
+  </tbody></table>`;
+}
+export async function uploadOne(v, batch = false) {
+  const ch = channelOf(v);
+  if (!v.title) { toast('Give the video a title first (Writer)'); return false; }
+  if (v.publishAt && parseLocalDT(v.publishAt) < new Date(Date.now() + 15 * 60000)) { toast('The publish time is in the past or too close. Pick a later slot.'); return false; }
+  if (!batch && !(await modal({ title: 'Upload this video?', wide: true, body: packageHtml(v) + '<p class="dim">This sends the file to YouTube from this device. You can change everything later in YouTube Studio.</p>', actions: [{ label: 'Cancel', value: false }, { label: 'Upload now', primary: true, value: true }] }))) return false;
+  let token = tokenFor(ch.id);
+  if (!token) { try { toast(`Sign in to the Google account of "${ch.name}"`); token = await signIn(ch.id); } catch (e) { toast('Sign-in: ' + e.message, 6000); return false; } }
+  const blob = await blobGet(v.exportBlobId); if (!blob) { toast('The exported file is missing; export again'); return false; }
+  const wrap = document.createElement('div'); wrap.className = 'modal-wrap'; wrap.innerHTML = `<div class="modal"><h2>Uploading</h2><p>${esc(v.title)}</p><div class="bar" style="height:12px"><i id="ub" style="width:0%"></i></div><p id="us" class="dim"></p></div>`; document.body.appendChild(wrap);
+  try {
+    const meta = { title: v.title, description: v.description, tags: String(v.tags || '').split(',').map((t) => t.trim()).filter(Boolean), categoryId: v.categoryId || '27', privacy: v.privacy, publishAt: v.publishAt ? parseLocalDT(v.publishAt) : null, madeForKids: v.madeForKids, synthetic: v.synthetic, lang: v.lang || 'en' };
+    const res = await uploadVideo(token, blob, meta, (p) => { $('#ub', wrap).style.width = Math.round(p * 100) + '%'; $('#us', wrap).textContent = `${Math.round(p * 100)}% of ${fmtBytes(blob.size)}`; });
+    v.ytId = res.id; v.ytStatus = res.status?.privacyStatus; v.stage = v.publishAt ? 'scheduled' : 'published'; v.uploadedAt = Date.now();
+    const notes = [];
+    if (v.thumbBlobId) { try { await setThumbnail(token, res.id, await blobGet(v.thumbBlobId)); notes.push('thumbnail set'); } catch (e) { notes.push('thumbnail not set (' + e.message + ')'); } }
+    if (ch.playlistId) { try { await addToPlaylist(token, ch.playlistId, res.id); notes.push('added to playlist'); } catch (e) { notes.push('playlist: ' + e.message); } }
+    if (v.uploadCaptions !== false && v.projectId) { const p = byId('projects', v.projectId); const items = p ? captionItemsOf(p) : []; if (items.length) { try { await uploadCaptions(token, res.id, srt(items), (v.lang || 'en').slice(0, 2)); notes.push('captions added'); } catch (e) { notes.push('captions: ' + e.message); } } }
+    await save('videos', v);
+    await save('uploads', { id: uid('u_'), at: Date.now(), videoId: v.id, ytId: res.id, title: v.title, channel: ch.name, status: res.status?.privacyStatus, publishAt: v.publishAt || '', notes: notes.join(', ') });
+    const d = localDate(); S.settings.uploadsToday = { date: d, n: (S.settings.uploadsToday.date === d ? S.settings.uploadsToday.n : 0) + 1 }; const { saveSettings } = await import('../store.js'); await saveSettings();
+    toast(`Uploaded: youtu.be/${res.id} (${res.status?.privacyStatus}${notes.length ? ', ' + notes.join(', ') : ''})`, 8000);
+    return true;
+  } catch (e) { toast('Upload failed: ' + e.message, 8000); return false; }
+  finally { wrap.remove(); }
+}
+function log(el) {
+  const rows = [...S.uploads].sort((a, b) => b.at - a.at);
+  el.innerHTML = rows.length ? `<div class="scroll"><table><thead><tr><th>When</th><th>Channel</th><th>Title</th><th>Status</th><th>Link</th></tr></thead><tbody>${rows.map((u) => `<tr><td>${new Date(u.at).toLocaleString()}</td><td>${esc(u.channel)}</td><td>${esc(u.title)}<div class="dim" style="font-size:12px">${esc(u.notes || '')}</div></td><td>${esc(u.status)}${u.publishAt ? '<br>' + esc(u.publishAt) : ''}</td><td><a href="https://youtu.be/${encodeURIComponent(u.ytId)}" target="_blank" rel="noopener">Open</a></td></tr>`).join('')}</tbody></table></div><p class="dim">If your Google Cloud project has not been audited yet, YouTube keeps API uploads private: switch them to public in YouTube Studio.</p>` : '<div class="empty">No uploads yet.</div>';
+}
+
+// ---------- autopilot ----------
+async function autopilot(main) {
+  const today = localDate(); const plan = [];
+  for (const ch of S.channels.filter((c) => c.status !== 'paused')) for (const fmt of ['long', 'short']) {
+    const want = +(fmt === 'long' ? ch.dailyLong : ch.dailyShort) || 0;
+    const have = S.videos.filter((v) => v.channelId === ch.id && v.format === fmt && (v.publishAt || '').startsWith(today)).length;
+    for (let i = have; i < want; i++) plan.push({ ch, fmt });
+  }
+  if (!plan.length) return toast('Today is already planned for every channel');
+  const ideasLeft = (ch, fmt) => S.ideas.filter((i) => i.channelId === ch.id && !i.used && (i.format || 'short') === fmt);
+  const body = `<p>For each channel, Autopilot takes the top idea from the idea bank, ${aiReady() ? 'drafts the script with your AI key' : 'starts the script from your template (you fill in the words)'}, ${aiReady() ? 'makes the voices, builds the video and exports it' : 'and puts it in a free slot'}. Uploading still waits for your press.</p>
+    <table><tbody>${plan.map(({ ch, fmt }) => `<tr><td>${esc(ch.name)}</td><td>${fmt}</td><td>${ideasLeft(ch, fmt).length ? esc(ideasLeft(ch, fmt)[0].idea) : '<span class="dim">no idea in the bank: a blank video</span>'}</td></tr>`).join('')}</tbody></table>
+    <p class="dim">Keep this app open while it works. Your own review of every script is still the step that makes a video original.</p>`;
+  if (!(await confirmBox(`Make ${plan.length} video${plan.length > 1 ? 's' : ''} for today?`, body, 'Start'))) return;
+  const wrap = document.createElement('div'); wrap.className = 'modal-wrap'; wrap.innerHTML = `<div class="modal"><h2>Autopilot</h2><div class="bar" style="height:12px"><i id="ab" style="width:0%"></i></div><pre id="al" style="max-height:300px;overflow:auto"></pre></div>`; document.body.appendChild(wrap);
+  const say = (t) => { $('#al', wrap).textContent += t + '\n'; };
+  const { voiceFor } = await import('./writer.js');
+  let k = 0;
+  for (const { ch, fmt } of plan) {
+    const idea = ideasLeft(ch, fmt)[0]; const slot = nextSlot(ch, fmt, new Date(Math.max(Date.now() + 30 * 60000, new Date(today + 'T00:00').getTime())));
+    const v = newVideo({ channelId: ch.id, format: fmt, title: idea?.idea || '', keyword: idea?.keyword || '', angle: idea?.angle || '', stage: 'script', publishAt: slot ? localDT(slot) : '' });
+    if (idea) { idea.used = v.id; await save('ideas', idea); }
+    say(`${ch.name} · ${fmt}: ${v.title || 'blank video'}${slot ? ' · slot ' + slot.toLocaleString() : ''}`);
+    try {
+      if (aiReady() && v.title) {
+        const r = await draftScript(v, ch, /dawn/i.test(ch.name) ? 'dawn' : fmt); v.scenes = (r.scenes || []).map((s) => ({ id: uid('s_'), vo: s.vo || '', screen: s.screen || '', visual: s.visual || 'text', country: s.country || '', country2: s.country2 || '', sfx: s.sfx || 'none' })); v.titles = r.titles || []; v.sources = r.sources; say('  script drafted');
+        await save('videos', v); await voiceFor(v.scenes, v); say('  voices made');
+        const p = await buildProject(v, ch); await save('projects', p); v.projectId = p.id; say('  video built');
+        const res = await exportVideo(p, { onProgress: (e) => ($('#ab', wrap).style.width = Math.round((k + e.p) / plan.length * 100) + '%') });
+        const id = uid('x_'); await blobSet(id, res.blob); v.exportBlobId = id; v.exportMeta = { size: res.blob.size, ext: res.ext, container: res.container, vcodec: res.vcodec, acodec: res.acodec, w: res.w, h: res.h, dur: res.dur, at: Date.now() }; v.stage = 'thumbnail'; say(`  exported ${fmtBytes(res.blob.size)}`);
+      } else {
+        const tpl = SCRIPT_TEMPLATES[/dawn/i.test(ch.name) ? 'dawn' : fmt]; v.scenes = tpl.map(([n, d, vis]) => ({ id: uid('s_'), vo: '', placeholder: `${n}: ${d}`, visual: vis, sfx: 'none' })); say('  template ready for your words');
+      }
+    } catch (e) { say('  stopped: ' + e.message); }
+    await save('videos', v); k++; $('#ab', wrap).style.width = Math.round(k / plan.length * 100) + '%';
+  }
+  say('Done. Review each video in the Writer, then upload from "Ready to upload".');
+  const close = document.createElement('button'); close.className = 'pri'; close.textContent = 'Close'; close.onclick = () => { wrap.remove(); render(main); }; $('.modal', wrap).appendChild(close);
+}
