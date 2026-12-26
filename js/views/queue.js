@@ -41,6 +41,7 @@ function vcard(v) {
   return `<div class="vcard" data-v="${v.id}" style="border-left:3px solid ${esc(ch?.color || '#666')}"><b>${esc(v.title || '(untitled)')}</b><div class="dim" style="font-size:12px">${esc(ch?.name || '')} · ${v.format === 'long' ? 'Long' : 'Short'}${v.publishAt ? ' · ' + parseLocalDT(v.publishAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : ''}${v.exportBlobId ? ' · file ready' : ''}</div></div>`;
 }
 function board(el) {
+  if (!S.videos.length) { el.innerHTML = `<div class="empty"><b>No videos yet</b><br>Press Autopilot to plan today's videos from your best ideas, or start one from <a href="#ideas">Ideas</a> or <a href="#trends">Trends</a>. On Home, Use top idea fills one posting time.</div>`; return; }
   el.innerHTML = `<div class="kanban">${STAGES.map((s) => { const vs = S.videos.filter((v) => v.stage === s).sort((a, b) => (a.publishAt || '9').localeCompare(b.publishAt || '9')); return `<div class="col"><div class="row"><b>${STAGE_LABEL[s]}</b><span class="sp"></span><span class="pill">${vs.length}</span></div>${vs.map(vcard).join('')}</div>`; }).join('')}</div>`;
   el.onclick = (e) => { const c = e.target.closest('[data-v]'); if (c) go('writer', c.dataset.v); };
 }
