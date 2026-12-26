@@ -1,5 +1,5 @@
 // Offline support: keeps the whole app (code, fonts, maps, flags) on the device after the first visit.
-const CACHE = 'mega-studio-v98';
+const CACHE = 'mega-studio-v99';
 const CORE = [
   "./",
   "css/app.css",
