@@ -12,8 +12,10 @@ function open() {
       if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
       if (!d.objectStoreNames.contains('blobs')) d.createObjectStore('blobs');
     };
-    r.onsuccess = () => res(r.result);
+    r.onsuccess = () => { const d = r.result; d.onversionchange = () => { d.close(); location.reload(); }; res(d); };
     r.onerror = () => rej(r.error);
+    // An older copy of the app open in another tab or window holds the database; say so instead of hanging.
+    r.onblocked = () => { const m = document.querySelector('#main'); if (m) m.innerHTML = '<div class="card"><h2>Close the other Mega Studio tab</h2><p>An older copy of Mega Studio is open in another tab or window. Close it (or reload it), and this page continues by itself.</p></div>'; };
   });
   return dbp;
 }
