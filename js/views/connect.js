@@ -6,7 +6,6 @@ import { S, save, byId, newAccount, saveSettings } from '../store.js';
 import { PLATFORMS } from '../platforms.js';
 import { signInRedirect, redirectUri, signOut, signedIn } from '../youtube.js';
 import { igTokenCheck, igTokenDaysLeft, metaTargets, metaSignedIn, metaSignInRedirect } from '../meta.js';
-import { editAccount } from './accounts.js';
 
 export const ORDER = ['youtube', 'instagram', 'facebook', 'tiktok', 'threads', 'x', 'whatsapp', 'linkedin'];
 const MARK = { youtube: '▶', instagram: 'IG', facebook: 'f', tiktok: 'TT', threads: '@', x: 'X', whatsapp: 'WA', linkedin: 'in', other: '•' };
@@ -58,7 +57,7 @@ export async function render(main) {
   main.onclick = async (e) => {
     const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
     if (d.connect) await connectPlatform(d.connect, null, draw);
-    if (d.manage) editAccount(byId('accounts', d.manage), main, false, () => draw());
+    if (d.manage) import('./accounts.js').then((m) => m.editAccount(byId('accounts', d.manage), main, false, () => draw()));
     if (d.ytb) await linkYouTube(byId('channels', d.ytb));
     if (d.yout) { await signOut(d.yout); const b = S.channels.find((c) => c.id === d.yout); if (b && b.ytChannelId) { b.ytChannelId = ''; b.ytTitle = ''; await save('channels', b); } toast('Signed out. You can now link this brand to any channel.'); draw(); }
   };
