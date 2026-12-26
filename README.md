@@ -101,6 +101,10 @@ Brands without a YouTube channel (like an Instagram page) are supported: untick 
 - **Reminders**: while the app is open, a planned post's time brings a reminder; allow device notices in Settings > Reminders to see it from another tab or app.
 - **Two-friends pictures**: Brands > Edit > Two-friends pictures takes a picture of friend A and friend B. In the Writer, One scene per speaker line splits A:/B: exchanges, and Build video shows each friend while they talk.
 - **Storage**: Home warns when this device is nearly full; Queue > Upload log removes exported files of videos already uploaded.
+- **Undo plan**: right after Plan the week, Queue offers Undo plan. It removes the planned videos you have not written yet and returns their ideas; videos you started stay.
+- **Beauty and skincare brands**: Add brand > Beauty and skincare (UGC) starts with 12 short-video ideas. The Writer flags medical or absolute claims ("cures", "clinically proven") and reminds you to disclose paid or gifted products.
+- **Second voice**: B lines use a voice with the same accent and gender as the brand voice (Adam with Michael, Heart with Bella, Emma with Isabella).
+- **Find shortcuts**: Find also runs Plan the week, Answer comments, Free up space, Turn on sync and Connect an AI tool.
 - **Look**: pick the accent colour in Settings.
 - **Find anything**: Ctrl+K or / on a computer, Find in the phone's More sheet.
 - **Editable posts after scheduling**: Queue > Other accounts. Edit the caption, time or file, approve, hold or cancel any post until it goes out.
