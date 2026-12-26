@@ -89,6 +89,7 @@ export async function render(main) {
     const src = SOURCES.find(([k]) => k === st.src)[1];
     if (d != null) { if (similar(it.title, st.brand, '')) { toast('Already in your ideas'); return; } await save('ideas', { id: uid('i_'), channelId: st.brand, idea: it.title, keyword: st.topic || '', angle: `Trending on ${src}: ${it.url || ''}`, format: fmt, source: 'Trends · ' + src, created: Date.now() }); toast('Saved to ideas'); return; }
     const v = newVideo({ channelId: st.brand, title: it.title, keyword: st.topic || it.title, angle: `Trending on ${src} (${new Date().toLocaleDateString()}). Find your own angle; check every fact.`, format: fmt, notes: `Source: ${it.url || ''}` });
+    v.scenes = (await import('../knowledge.js')).scenesFor(S.channels.find((c) => c.id === st.brand), fmt, uid);
     await save('videos', v); toast('Opening the Writer'); go('writer', v.id);
     // With an AI tool connected, three angles for this brand arrive in the video's notes a moment later.
     const ai = await import('../ai.js');
