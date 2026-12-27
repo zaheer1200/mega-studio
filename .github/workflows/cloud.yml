@@ -1,7 +1,7 @@
 # Mega Studio cloud runner: keeps your plan moving while your devices are off. Free on public repositories.
 # It needs three repository secrets (Settings > Secrets and variables > Actions):
-#   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN  (and, if your YouTube channel is on another
-#   Google account than your Sync, YOUTUBE_REFRESH_TOKEN). The README's "Cloud runner" section shows how.
+#   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN (your Sync account and its channel), and
+#   YOUTUBE_REFRESH_TOKENS for your other channels, one token per line. The README's "Cloud runner" section shows how.
 name: Mega Studio cloud
 on:
   schedule:
@@ -27,4 +27,5 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YOUTUBE_REFRESH_TOKENS: ${{ secrets.YOUTUBE_REFRESH_TOKENS }}
         run: node cloud/runner.mjs

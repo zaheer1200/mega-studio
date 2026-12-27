@@ -21,7 +21,12 @@ export async function accessToken(refresh = env('GOOGLE_REFRESH_TOKEN')) {
   cache.set(refresh, { token: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 });
   return j.access_token;
 }
-export const ytRefresh = () => env('YOUTUBE_REFRESH_TOKEN') || env('GOOGLE_REFRESH_TOKEN');
+// Every YouTube channel the cloud may upload to: the Sync account's token, plus one token per extra
+// channel in YOUTUBE_REFRESH_TOKENS (one per line). Each token belongs to the channel chosen when it was made.
+export const ytRefreshList = () => [...new Set([env('GOOGLE_REFRESH_TOKEN'), env('YOUTUBE_REFRESH_TOKEN'), ...env('YOUTUBE_REFRESH_TOKENS').split(/[\s,]+/)].filter(Boolean))];
+let ytCurrent = '';
+export const ytRefresh = () => ytCurrent || env('YOUTUBE_REFRESH_TOKEN') || env('GOOGLE_REFRESH_TOKEN');
+export const useChannelToken = (refresh) => { ytCurrent = refresh || ''; };
 
 async function g(url, opts = {}, refresh) {
   const r = await fetch(url, { ...opts, headers: { Authorization: 'Bearer ' + await accessToken(refresh), ...(opts.headers || {}) } });
@@ -52,8 +57,8 @@ export async function downloadTo(fileId, path) {
 export async function deleteFile(fileId) { try { await g(`https://www.googleapis.com/drive/v3/files/${fileId}`, { method: 'DELETE' }); } catch { /* already gone */ } }
 
 // --- YouTube ---
-export async function myChannelId() {
-  const r = await g('https://www.googleapis.com/youtube/v3/channels?part=id&mine=true', {}, ytRefresh());
+export async function myChannelId(refresh = ytRefresh()) {
+  const r = await g('https://www.googleapis.com/youtube/v3/channels?part=id&mine=true', {}, refresh);
   return (await r.json()).items?.[0]?.id || '';
 }
 // Resumable upload from a file on disk, in 8 MB pieces, with retries.

@@ -123,7 +123,7 @@ Brands without a YouTube channel (like an Instagram page) are supported: untick 
 
 Two free extras keep your plan moving while your phone and computer are off, like Windsor or Buffer do in their cloud, but on your own accounts.
 
-- **Cloud runner** (GitHub Actions, free on this public repository, every 15 minutes): uploads to YouTube the videos you send to it from the app (Queue, Ready to upload, **Upload from the cloud**). Sending a video there, after seeing its package, is your yes for that exact video. The file waits in your own Google Drive's hidden app folder, and the runner deletes it after the upload. It skips a video whose brand is linked to another YouTube channel, and any video with a fact still marked [check]. At most 3 uploads a run and 5 a day (YouTube's free daily limit is about 6).
+- **Cloud runner** (GitHub Actions, free on this public repository, every 15 minutes): uploads to YouTube the videos you send to it from the app (Queue, Ready to upload, **Upload from the cloud**). Sending a video there, after seeing its package, is your yes for that exact video. The file waits in your own Google Drive's hidden app folder, and the runner deletes it after the upload. It skips a video whose channel it has no sign-in for, and any video with a fact still marked [check]. At most 3 uploads a run and 5 a day across all channels (YouTube's free daily limit is about 6 uploads for the whole Google Cloud project).
 - **Mega Studio for Claude** (a small MCP server on Vercel's free plan): Add it once in Claude's settings and every Claude chat can use it, on the web, the desktop app and your phone. Claude can read your brands, plan, ideas and cloud uploads, add ideas and draft videos, and edit videos that are still ideas or scripts. Changes arrive in the Writer on the app's next sync, marked as Claude's; if you edited that video in the app since, your version stays. There is no tool to approve, voice, upload or post.
 
 Both read the plan the app keeps in your Drive, so **Sync must be on** (Settings, Sync). Your keys live only in GitHub's and Vercel's encrypted secrets, never in this code.
@@ -138,10 +138,10 @@ Both read the plan the app keeps in your Drive, so **Sync must be on** (Settings
    `https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl`
    then press **Authorize APIs**. Choose the Google account you use for Sync in the app (and the Dollar by Dollar channel if Google asks), and allow.
 5. Press **Exchange authorization code for tokens** and copy the **Refresh token**.
-   If your YouTube channel is on a different Google account than your Sync, do steps 4 and 5 again with that account and keep that second token as `YOUTUBE_REFRESH_TOKEN`.
+   For each of your other YouTube channels (for example MapInfo Insights), press Authorize APIs again, choose that channel's account and channel, and exchange again. Keep those extra refresh tokens together, one per line, for `YOUTUBE_REFRESH_TOKENS`. The cloud matches each brand to its channel by the channel it is linked to in the app (Connect), so link every brand there first.
 
 **B. Cloud runner (GitHub)**
-6. This repository, Settings, Secrets and variables, Actions, **New repository secret**, three times: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` (and `YOUTUBE_REFRESH_TOKEN` if you made one).
+6. This repository, Settings, Secrets and variables, Actions, **New repository secret**, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, and `YOUTUBE_REFRESH_TOKENS` if you have other channels.
 7. Actions tab, **Mega Studio cloud**, **Run workflow**. A green tick means it works; it then runs by itself every 15 minutes. After the app's next sync, Settings, Cloud and Claude shows the last run.
    GitHub pauses scheduled runs after 60 days without a change to the repository. If that happens, open Actions and turn it on again.
 

@@ -17,7 +17,10 @@ export async function run() {
   const cloud = await G.readJson(G.CLOUD_FILE, null) || { v: 1, jobs: {}, runs: [] };
   cloud.jobs ||= {}; cloud.runs ||= [];
   if (!sync?.records) { note(cloud, 'No synced plan found yet. Turn on Sync in the app (Settings) with the same Google account.'); await G.writeJson(G.CLOUD_FILE, cloud); return cloud; }
-  let channelId = ''; try { channelId = await G.myChannelId(); } catch (e) { log('YouTube check failed:', e.message); }
+  // Which YouTube channel each refresh token uploads to.
+  const tokenFor = new Map();
+  for (const rt of G.ytRefreshList()) { try { const id = await G.myChannelId(rt); if (id && !tokenFor.has(id)) tokenFor.set(id, rt); } catch (e) { log('A YouTube sign-in did not work:', e.message); } }
+  const channelId = [...tokenFor.keys()].join(', ');
   const brands = sync.records.channels || [];
   // Sending a video to the cloud again (after a fix) starts it fresh.
   for (const v of sync.records.videos || []) { const j = cloud.jobs[v.id]; if (j && j.state !== 'done' && (v.cloud?.sentAt || 0) > (j.at || 0)) delete cloud.jobs[v.id]; }
@@ -27,8 +30,11 @@ export async function run() {
   for (const v of waiting) {
     if (did >= MAX_PER_RUN || today + did >= MAX_PER_DAY) { log('Daily or per-run limit reached; the rest wait for the next run.'); break; }
     const brand = brands.find((b) => b.id === v.channelId); const job = cloud.jobs[v.id] = { ...(cloud.jobs[v.id] || {}), title: v.title, brand: brand?.name || '' };
-    if (!channelId) { job.state = 'failed'; job.error = 'Could not read which YouTube channel the cloud is signed in to.'; continue; }
-    if (brand?.ytChannelId && brand.ytChannelId !== channelId) { job.state = 'cancelled'; job.error = `${brand.name} is linked to another YouTube channel than the one the cloud is signed in to. Nothing was uploaded.`; continue; }
+    if (!tokenFor.size) { job.state = 'failed'; job.error = 'Could not read which YouTube channel the cloud is signed in to.'; continue; }
+    const target = brand?.ytChannelId || (tokenFor.size === 1 ? [...tokenFor.keys()][0] : '');
+    if (!target) { job.state = 'cancelled'; job.error = `${brand?.name || 'This brand'} is not linked to a YouTube channel. Link it in the app (Connect), then send the video again.`; continue; }
+    if (!tokenFor.has(target)) { job.state = 'cancelled'; job.error = `The cloud has no sign-in for ${brand?.ytTitle || brand?.name || 'this channel'}. Add one (README, Cloud runner), then send the video again. Nothing was uploaded.`; continue; }
+    G.useChannelToken(tokenFor.get(target));
     if (/\[check\]/i.test((v.scenes || []).map((s) => s.vo).join(' '))) { job.state = 'cancelled'; job.error = 'A fact is still marked [check]. Nothing was uploaded.'; continue; }
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-')); job.tries = (job.tries || 0) + 1; job.at = Date.now();
     try {
