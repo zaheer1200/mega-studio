@@ -124,7 +124,7 @@ Brands without a YouTube channel (like an Instagram page) are supported: untick 
 Two free extras keep your plan moving while your phone and computer are off, like Windsor or Buffer do in their cloud, but on your own accounts.
 
 - **Cloud runner** (GitHub Actions, free on this public repository, every 15 minutes): uploads to YouTube the videos you send to it from the app (Queue, Ready to upload, **Upload from the cloud**). Sending a video there, after seeing its package, is your yes for that exact video. The file waits in your own Google Drive's hidden app folder, and the runner deletes it after the upload. It skips a video whose brand is linked to another YouTube channel, and any video with a fact still marked [check]. At most 3 uploads a run and 5 a day (YouTube's free daily limit is about 6).
-- **Mega Studio for Claude** (a small MCP server on Vercel's free plan): Claude can read your brands, plan, ideas and cloud uploads, and add ideas and draft videos. Drafts arrive in the Writer on the app's next sync, marked "Drafted by Claude". There is no tool to approve, upload or post.
+- **Mega Studio for Claude** (a small MCP server on Vercel's free plan): Add it once in Claude's settings and every Claude chat can use it, on the web, the desktop app and your phone. Claude can read your brands, plan, ideas and cloud uploads, add ideas and draft videos, and edit videos that are still ideas or scripts. Changes arrive in the Writer on the app's next sync, marked as Claude's; if you edited that video in the app since, your version stays. There is no tool to approve, voice, upload or post.
 
 Both read the plan the app keeps in your Drive, so **Sync must be on** (Settings, Sync). Your keys live only in GitHub's and Vercel's encrypted secrets, never in this code.
 
@@ -149,7 +149,7 @@ Both read the plan the app keeps in your Drive, so **Sync must be on** (Settings
 8. In the app: Settings, Cloud and Claude, **Make my Claude key**, then **Copy key**.
 9. vercel.com, sign up with GitHub (free Hobby plan), Add New, Project, import **mega-studio**. Before Deploy, open Environment Variables and add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` and `MCP_KEY` (the key from step 8). Deploy.
 10. Copy the project's address (like `mega-studio-abc.vercel.app`) into Settings, Cloud and Claude, **Your Vercel address**, then **Copy connector address**.
-11. Claude: Settings, Connectors, **Add custom connector**, name it Mega Studio and paste the address. Then ask Claude, for example, "What's planned on Mega Studio this week?" or "Add five Dollar by Dollar ideas about fast food chains."
+11. Claude (on the web or the desktop app): Settings, Connectors, **Add custom connector**, name it Mega Studio and paste the address. You add it once; every chat can then use it, also on your phone. If a chat doesn't use it, turn Mega Studio on in that chat's tools menu. Then ask Claude, for example, "What's planned on Mega Studio this week?" or "Add five Dollar by Dollar ideas about fast food chains."
 
 Files: `cloud/runner.mjs` (the runner), `cloud/mcp.mjs` (Claude's tools), `cloud/google.mjs` (Google calls), `api/mcp.js` (Vercel address), `.github/workflows/cloud.yml` (the schedule). No packages to install. Test it with a stand-in Google, no accounts needed: `node cloud/test.mjs`.
 

@@ -131,6 +131,10 @@ async function takeCloud() {
     for (const it of inbox.items) {
       if (seen.has(it.id) || !S.channels.some((c) => c.id === it.brandId)) continue; seen.add(it.id);
       if (it.kind === 'idea') await save('ideas', { id: uid('i_'), channelId: it.brandId, idea: String(it.idea || '').slice(0, 300), format: it.format || 'short', angle: String(it.note || '').slice(0, 1000), source: 'Claude', created: Date.now() });
+      else if (it.kind === 'edit') { const v = byId('videos', it.videoId); if (!v || v.ytId || !['idea', 'script'].includes(v.stage) || (v.updated || 0) > (it.base || 0)) continue; const c = it.changes || {};
+        if (c.title) v.title = String(c.title).slice(0, 100); if (c.description != null) v.description = String(c.description); if (c.tags != null) v.tags = String(c.tags);
+        if (Array.isArray(c.scenes) && c.scenes.length) v.scenes = c.scenes.map((x) => ({ id: uid('s_'), vo: String(x.vo || ''), screen: String(x.screen || ''), visual: x.visual || 'text', country: x.country || '', sfx: 'auto' }));
+        v.stage = 'script'; v.notes = [v.notes, 'Edited by Claude ' + new Date().toLocaleDateString() + '. Check every fact before you voice it.'].filter(Boolean).join('\n'); await save('videos', v); }
       else if (it.kind === 'video') await save('videos', newVideo({ channelId: it.brandId, title: String(it.title || '').slice(0, 100), format: it.format === 'long' ? 'long' : 'short', stage: 'script', description: String(it.description || ''), notes: 'Drafted by Claude. Check every fact before you voice it.', scenes: (it.scenes || []).map((x) => ({ id: uid('s_'), vo: String(x.vo || ''), screen: String(x.screen || ''), visual: x.visual || 'text', country: x.country || '', sfx: 'auto' })) }));
       n++;
     }

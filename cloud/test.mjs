@@ -15,6 +15,7 @@ const sync = { records: {
   ideas: [{ id: 'i1', channelId: 'b1', idea: 'Why In-N-Out never franchises', priority: 3 }], accounts: [{ id: 'a1', approveCode: 'SECRET123' }] } };
 for (const v of sync.records.videos) { v.cloud.fileId = add('vid_' + v.id + '.mp4', Buffer.alloc(20 * 1024 * 1024 + 5, 1)); }
 sync.records.videos[0].cloud.thumbId = add('thumb.jpg', Buffer.from('jpg'));
+sync.records.videos.push({ id: 'v6', channelId: 'b1', title: 'Script one', stage: 'script', updated: 5, scenes: [{ vo: 'x' }] });
 add('mega-studio-sync.json', JSON.stringify(sync));
 const res = (status, body, headers = {}) => new Response(typeof body === 'string' || body instanceof Buffer ? body : JSON.stringify(body), { status, headers });
 let upSize = 0, upGot = 0;
@@ -54,14 +55,16 @@ const { handle } = await import('./mcp.mjs');
 const rpc = async (method, params, id = 1) => handle({ jsonrpc: '2.0', id, method, params });
 const ini = await rpc('initialize', { protocolVersion: '2025-06-18' }); if (!ini.result?.capabilities?.tools) errs.push('init');
 if ((await handle({ jsonrpc: '2.0', method: 'notifications/initialized' })) !== null) errs.push('notification answered');
-const tl = await rpc('tools/list'); if (tl.result.tools.length !== 7) errs.push('tools ' + tl.result.tools.length);
+const tl = await rpc('tools/list'); if (tl.result.tools.length !== 8) errs.push('tools ' + tl.result.tools.length);
 const ov = await rpc('tools/call', { name: 'plan_overview', arguments: {} }); const ovt = ov.result.content[0].text;
 if (!/Dollar by Dollar/.test(ovt) || /SECRET123/.test(ovt)) errs.push('overview ' + ovt.slice(0, 200));
 const li = await rpc('tools/call', { name: 'list_ideas', arguments: { brand: 'dollar' } }); if (!/In-N-Out/.test(li.result.content[0].text)) errs.push('ideas');
 const ai = await rpc('tools/call', { name: 'add_ideas', arguments: { brand: 'Dollar by Dollar', ideas: [{ idea: 'How Trader Joe\'s keeps prices low', format: 'long' }] } }); if (ai.result.isError) errs.push('add idea ' + ai.result.content[0].text);
 const ad = await rpc('tools/call', { name: 'add_video_draft', arguments: { brand: 'Dollar by Dollar', title: 'Trader Joe\'s', format: 'short', scenes: [{ vo: 'A: Why is it cheap?' }, { vo: 'B: [check] They sell 80% own brand.' }] } }); if (ad.result.isError) errs.push('add draft');
 const bad = await rpc('tools/call', { name: 'add_ideas', arguments: { brand: 'Nope', ideas: [{ idea: 'x' }] } }); if (!bad.result.isError) errs.push('bad brand not error');
-const inbox = JSON.parse([...files.values()].find((f) => f.name === 'mega-studio-inbox.json').content); if (inbox.items.length !== 2) errs.push('inbox ' + inbox.items.length);
+const ed = await rpc('tools/call', { name: 'edit_draft', arguments: { title: 'Script one', new_title: 'Script one, better', scenes: [{ vo: 'A: New line' }] } }); if (ed.result.isError) errs.push('edit ' + ed.result.content[0].text);
+const ed2 = await rpc('tools/call', { name: 'edit_draft', arguments: { title: 'Costco hot dog', new_title: 'x' } }); if (!ed2.result.isError) errs.push('edit of ready video allowed');
 const cs = await rpc('tools/call', { name: 'cloud_status', arguments: {} }); if (!/Wrong channel/.test(cs.result.content[0].text)) errs.push('cloud status');
 const un = await rpc('tools/call', { name: 'upload_video', arguments: {} }); if (!un.error) errs.push('unknown tool allowed');
+const inbox = JSON.parse([...files.values()].find((f) => f.name === 'mega-studio-inbox.json').content); if (inbox.items.length !== 3 || inbox.items[2].base !== 5) errs.push('inbox ' + inbox.items.length);
 console.log(JSON.stringify({ jobs: Object.fromEntries(Object.entries(jobs).map(([k, j]) => [k, j.state])), errs }));
