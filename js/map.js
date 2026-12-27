@@ -263,20 +263,25 @@ export function drawMap(ctx, W, H, cam, spec, lt) {
     const R = H / 90;
     ctx.beginPath(); ctx.arc(sx, sy, R * 2.6 * ((lt - t0) % 1.4) / 1.4 + R, 0, 7); ctx.strokeStyle = `rgba(255,255,255,${0.6 * (1 - ((lt - t0) % 1.4) / 1.4)})`; ctx.lineWidth = 2; ctx.stroke();
     ctx.beginPath(); ctx.arc(sx, sy, R * k, 0, 7); ctx.fillStyle = p.color || st.hl; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = R / 3; ctx.stroke();
-    if (p.label) label(ctx, p.label, sx, sy - R * 2.2, H, st, k, 'bottom');
+    if (p.label) label(ctx, p.label, sx, sy - R * 2.2, H, st, k, 'bottom', W);
   }
   const showLabels = [...(spec.labels || []).filter((l) => (l.at ?? 0) <= lt).map((l) => l.name), ...hl.filter((h) => h.label).map((h) => h.name)];
   for (const name of new Set(showLabels)) {
     const c = findCountry(name); if (!c) continue;
     const at = Math.max(...[...(spec.labels || []), ...hl].filter((x) => x.name === name).map((x) => x.at ?? 0));
-    const [sx, sy] = toScreen(c.center); label(ctx, name, sx, sy, H, st, easeOut(clamp((lt - at) / 0.3, 0, 1)));
+    const [sx, sy] = toScreen(c.center); label(ctx, name, sx, sy, H, st, easeOut(clamp((lt - at) / 0.3, 0, 1)), 'middle', W);
   }
   ctx.restore();
 }
-function label(ctx, text, x, y, H, st, k, base = 'middle') {
-  const fs = Math.round(H / 26);
+// Dark labels get a light edge, light labels a dark one, so names read on any map style.
+function label(ctx, text, x, y, H, st, k, base = 'middle', W = 0) {
+  let fs = Math.round(H / 26);
   ctx.save(); ctx.globalAlpha = k; ctx.font = `700 ${fs}px Oswald, Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = base;
-  ctx.lineWidth = fs / 5; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineJoin = 'round'; ctx.strokeText(text.toUpperCase(), x, y);
+  if (W) { // long names shrink to fit, and stay inside the frame
+    const w = ctx.measureText(text.toUpperCase()).width; if (w > W * 0.9) { fs = Math.floor(fs * W * 0.9 / w); ctx.font = `700 ${fs}px Oswald, Inter, sans-serif`; }
+    const half = Math.min(W * 0.45, ctx.measureText(text.toUpperCase()).width / 2); x = clamp(x, -W / 2 + half + W * 0.03, W / 2 - half - W * 0.03);
+  }
+  ctx.lineWidth = fs / 5; ctx.strokeStyle = /^#[0-3]/.test(st.label) ? 'rgba(255,255,255,.9)' : 'rgba(0,0,0,.75)'; ctx.lineJoin = 'round'; ctx.strokeText(text.toUpperCase(), x, y);
   ctx.fillStyle = st.label; ctx.fillText(text.toUpperCase(), x, y); ctx.restore();
 }
 function shade(hex, amt) {
