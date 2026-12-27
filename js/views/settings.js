@@ -61,7 +61,7 @@ export async function render(main) {
     <div class="row"><span class="dim" id="gms"></span><span class="sp"></span><button class="sm" id="gmon">Connect Gmail</button><button class="sm ghost" id="gmoff">Disconnect Gmail</button></div>
     <p class="dim" style="font-size:12px">Needs the Gmail API turned on in your Google project. The app asks only for permission to send email.</p></div>
   <div class="card"><h2 style="margin-top:0">Privacy and security</h2><ul style="font-size:14px;padding-left:18px;margin:4px 0 10px">
-    <li>Your videos, scripts, keys and sign-ins are saved only in this browser on this device. The app has no server.</li>
+    <li>Your videos, scripts, keys and sign-ins are saved only in this browser on this device. The app has no server of its own. If you set up the cloud runner or Mega Studio for Claude, they run on your own GitHub and Vercel accounts and read only your Sync copy.</li>
     <li>Sign-ins expire on their own (Google and Facebook in about an hour; an Instagram token in 60 days) and are never put in backup files. Your API and AI keys are left out of backups too.</li>
     <li>The app talks only to Google, YouTube, Meta, the AI service you pick and the free font, map and voice files it loads.</li>
     <li>It asks for the fewest permissions that work: YouTube upload and your own videos, read-only analytics, Facebook Pages and Instagram posting, and Gmail send-only.</li></ul>
