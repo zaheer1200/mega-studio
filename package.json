@@ -1,0 +1,8 @@
+{
+  "name": "mega-studio",
+  "private": true,
+  "type": "module",
+  "description": "Mega Studio: the app is plain files (index.html). cloud/ is the free cloud runner (GitHub Actions) and api/mcp.js the Claude connector (Vercel). No packages to install.",
+  "engines": { "node": ">=18" },
+  "scripts": { "cloud": "node cloud/runner.mjs" }
+}

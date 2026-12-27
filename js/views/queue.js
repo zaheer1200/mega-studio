@@ -148,11 +148,13 @@ function uploads(el, main) {
   const written = writtenNotMade();
   el.innerHTML = `${written.length ? `<div class="card install-card"><div class="sp"><b>${written.length} written video${written.length > 1 ? 's are' : ' is'} ready to be made</b><div class="dim small">Voices, the video, its file and a draft thumbnail, one after another, on this device. Keep the app open while it works.</div></div><button id="finish" class="pri">Make ${written.length > 1 ? 'them' : 'it'}</button></div>` : ''}<div class="row" style="margin-bottom:10px"><span class="pill">Uploaded today: ${today}</span><span class="dim" style="font-size:13px">Google sets a daily upload limit for each Cloud project; the Cloud console shows yours.</span><span class="sp"></span>${ready.length > 1 ? `<button class="pri" id="all">Upload all ${ready.length}…</button>` : ''}</div>
   ${(() => { const other = S.videos.filter((v) => v.exportBlobId && channelOf(v)?.yt === false && !['published'].includes(v.stage)); return other.length ? `<p class="dim" style="font-size:13px">${other.length} finished video${other.length > 1 ? 's are' : ' is'} for brands with no YouTube channel; they post from the Other accounts tab.</p>` : ''; })()}
-  ${ready.length ? `<div class="grid">${ready.map((v) => { const ch = channelOf(v); return `<div class="card"><h3 style="margin-top:0">${esc(v.title || '(untitled)')}</h3><p class="dim">${esc(ch?.name)} · ${v.format === 'long' ? 'Long' : 'Short'} · ${fmtTime(v.exportMeta?.dur || 0)} · ${fmtBytes(v.exportMeta?.size || 0)}<br>${v.publishAt ? 'Scheduled for ' + parseLocalDT(v.publishAt).toLocaleString() : 'Publishes as ' + v.privacy + ' on upload'}<br>${v.thumbBlobId ? 'Thumbnail ready' : 'No thumbnail yet'} · ${tokenFor(ch?.id) ? 'Signed in' : 'Sign-in needed'}</p><div class="row"><button class="pri sm" data-up="${v.id}">Check and upload</button><button class="sm" data-dl="${v.id}">Save file</button><button class="sm" data-ed="${v.id}">Edit</button></div></div>`; }).join('')}</div>` : '<div class="empty">No exported videos waiting. Export a video in the Studio and it appears here.</div>'}`;
+  ${ready.length ? `<div class="grid">${ready.map((v) => { const ch = channelOf(v); return `<div class="card"><h3 style="margin-top:0">${esc(v.title || '(untitled)')}</h3><p class="dim">${esc(ch?.name)} · ${v.format === 'long' ? 'Long' : 'Short'} · ${fmtTime(v.exportMeta?.dur || 0)} · ${fmtBytes(v.exportMeta?.size || 0)}<br>${v.publishAt ? 'Scheduled for ' + parseLocalDT(v.publishAt).toLocaleString() : 'Publishes as ' + v.privacy + ' on upload'}<br>${v.thumbBlobId ? 'Thumbnail ready' : 'No thumbnail yet'} · ${tokenFor(ch?.id) ? 'Signed in' : 'Sign-in needed'}</p>${cloudLine(v)}<div class="row"><button class="pri sm" data-up="${v.id}">Check and upload</button>${v.cloud?.state === 'waiting' ? `<button class="sm" data-clx="${v.id}">Take back from the cloud</button>` : `<button class="sm" data-cl="${v.id}" title="Your Drive keeps the file and the cloud uploads it, even with your phone and computer off">Upload from the cloud</button>`}<button class="sm" data-dl="${v.id}">Save file</button><button class="sm" data-ed="${v.id}">Edit</button></div></div>`; }).join('')}</div>` : '<div class="empty">No exported videos waiting. Export a video in the Studio and it appears here.</div>'}`;
   $('#finish') && ($('#finish').onclick = () => finishWritten(main));
   el.onclick = async (e) => {
     const d = e.target.dataset;
     if (d.up) { await uploadOne(byId('videos', d.up)); render(main); }
+    if (d.cl) { await sendToCloud(byId('videos', d.cl)); render(main); }
+    if (d.clx) { await takeBack(byId('videos', d.clx)); render(main); }
     if (d.ed) go('writer', d.ed);
     if (d.dl) { const v = byId('videos', d.dl); const b = await blobGet(v.exportBlobId); const { download } = await import('../util.js'); download(b, (v.title || 'video').replace(/[^\w-]+/g, '-') + (v.exportMeta?.ext || '.mp4')); }
     if (e.target.id === 'all') { if (!(await confirmBox(`Upload ${ready.length} videos?`, ready.map((v) => `• ${esc(v.title)} (${esc(channelOf(v)?.name)}) ${v.publishAt ? 'scheduled ' + parseLocalDT(v.publishAt).toLocaleString() : v.privacy}`).join('<br>') + '<br><br>Each goes to its own channel with its title, description, tags, thumbnail and time as shown in the Writer.', 'Upload all'))) return; for (const v of ready) { const ok = await uploadOne(v, true); if (!ok) break; } render(main); }
@@ -168,11 +170,49 @@ function packageHtml(v) {
     <tr><th>Thumbnail</th><td>${v.thumbBlobId ? 'Yes' : 'No'}</td></tr><tr><th>Playlist</th><td>${esc(ch?.playlistId || 'None')}</td></tr><tr><th>File</th><td>${esc(v.exportMeta?.container?.toUpperCase() || '')} ${v.exportMeta?.w}×${v.exportMeta?.h}, ${fmtBytes(v.exportMeta?.size || 0)}</td></tr>
   </tbody></table>`;
 }
+function cloudLine(v) {
+  const c = v.cloud; if (!c?.state || c.state === 'done') return '';
+  if (c.state === 'waiting') return `<p class="small" style="margin:0 0 8px"><span class="chip ok">In the cloud</span> Uploads on the cloud's next run (every 15 minutes)${S.settings.cloudLastRun ? '' : '. The cloud runner has not run yet: Settings, Cloud and Claude'}.</p>`;
+  return `<p class="small warn-t" style="margin:0 0 8px">The cloud did not upload it: ${esc(c.error || c.state)}</p>`;
+}
+// Upload from the cloud: the exported file (and thumbnail) go to your own Google Drive's hidden app folder,
+// and the cloud runner uploads them to YouTube with this video's title, description, tags and schedule.
+// Pressing it, after seeing the package, is your yes for this exact video.
+export async function sendToCloud(v) {
+  const sync = await import('../sync.js'); const ch = channelOf(v);
+  if (!sync.syncReady()) { toast('Turn on Sync first (Settings, Sync), with the Google account your cloud runner uses.', 7000); return false; }
+  if (!v.title) { toast('Give the video a title first (Writer)'); return false; }
+  if (v.ytId) { toast('This video is already on YouTube.'); return false; }
+  const unchecked = v.scenes.filter((x) => /\[check\]/i.test(x.vo || '')).length;
+  if (unchecked) { toast(`${unchecked} fact${unchecked > 1 ? 's are' : ' is'} still marked [check]. Check and remove the mark in the Writer first.`, 7000); return false; }
+  const late = v.publishAt && parseLocalDT(v.publishAt) < new Date(Date.now() + 45 * 60000);
+  const blob = await blobGet(v.exportBlobId); if (!blob) { toast('The exported file is missing; export again'); return false; }
+  if (!(await modal({ title: 'Upload this video from the cloud?', wide: true, body: `${late ? '<p class="warn-t">Its publish time is less than 45 minutes away or past. If the cloud gets to it after that time, it uploads as private and you publish it yourself.</p>' : ''}${S.settings.cloudLastRun ? '' : '<p class="warn-t">The cloud runner has not run yet. Set it up first: Settings, Cloud and Claude. Until then the video waits in your Drive.</p>'}${packageHtml(v)}<p class="small dim">The file (${fmtBytes(blob.size)}) goes to your own Google Drive app folder, then the cloud uploads it to ${esc(ch?.ytTitle || ch?.name)} within about 15 minutes, with this title, description and schedule, and deletes the file from Drive. Your phone and computer can be off.</p>`, actions: [{ label: 'Cancel', value: false }, { label: 'Send to the cloud', primary: true, value: true }] }))) return false;
+  const wrap = document.createElement('div'); wrap.className = 'modal-wrap'; wrap.innerHTML = `<div class="modal"><h2>Sending to your Drive</h2><p>${esc(v.title)}</p><div class="bar" style="height:12px"><i id="ub" style="width:0%"></i></div><p id="us" class="dim"></p></div>`; document.body.appendChild(wrap);
+  try {
+    if (v.cloud?.fileId) await sync.cloudDelete(v.cloud.fileId); if (v.cloud?.thumbId) await sync.cloudDelete(v.cloud.thumbId);
+    const fileId = await sync.cloudPut(blob, `video-${v.id}.mp4`, (p) => { $('#ub', wrap).style.width = Math.round(p * 100) + '%'; $('#us', wrap).textContent = `${Math.round(p * 100)}% of ${fmtBytes(blob.size)}`; });
+    let thumbId = ''; if (v.thumbBlobId) { const t = await blobGet(v.thumbBlobId); if (t) thumbId = await sync.cloudPut(t, `thumb-${v.id}.jpg`); }
+    let captions = ''; if (v.uploadCaptions !== false && v.projectId) { const p = byId('projects', v.projectId); const items = p ? captionItemsOf(p) : []; if (items.length) captions = srt(items); }
+    v.cloud = { state: 'waiting', fileId, thumbId, sentAt: Date.now(), uploadAt: Date.now(), publishAt: v.publishAt ? parseLocalDT(v.publishAt).getTime() : 0,
+      meta: { title: v.title, description: v.description, tags: String(v.tags || '').split(',').map((t) => t.trim()).filter(Boolean), categoryId: v.categoryId || '27', privacy: v.privacy, madeForKids: v.madeForKids, synthetic: v.synthetic, lang: v.lang || 'en', captions } };
+    await save('videos', v);
+    try { await sync.syncNow(); } catch { /* the next sync carries it */ }
+    toast('Sent. The cloud uploads it on its next run, about every 15 minutes.', 7000); return true;
+  } catch (e) { toast(e.message === 'signin' ? 'Your Drive sign-in ended. Sign in again in Settings, Sync.' : 'Could not send it: ' + e.message, 8000); return false; }
+  finally { wrap.remove(); }
+}
+async function takeBack(v) {
+  if (!(await confirmBox('Take it back from the cloud?', 'The file is removed from your Drive and the cloud will not upload it. You can still upload it from here.', 'Take it back'))) return;
+  const sync = await import('../sync.js'); if (sync.syncReady()) { await sync.cloudDelete(v.cloud.fileId); await sync.cloudDelete(v.cloud.thumbId); }
+  v.cloud = null; await save('videos', v); try { await sync.syncNow(); } catch { /* next sync */ } toast('Taken back from the cloud');
+}
 export async function uploadOne(v, batch = false) {
   const ch = channelOf(v);
   if (ch?.yt === false) { toast(`${ch.name} has no YouTube channel. Post it from the Other accounts tab.`, 6000); return false; }
   if (!v.title) { toast('Give the video a title first (Writer)'); return false; }
   if (v.publishAt && parseLocalDT(v.publishAt) < new Date(Date.now() + 15 * 60000)) { toast('The publish time is in the past or too close. Pick a later slot.'); return false; }
+  if (v.cloud?.state === 'waiting') { toast(`"${v.title}" is waiting in the cloud, which uploads it. Take it back from the cloud first to upload it here.`, 7000); return false; }
   if (v.ytId) { if (batch) { toast(`"${v.title}" skipped: it is already on YouTube`, 5000); return false; }
     if (!(await confirmBox('Already on YouTube', `<p>This video was uploaded before (<a href="https://studio.youtube.com/video/${esc(v.ytId)}/edit" target="_blank" rel="noopener">open it in YouTube Studio</a>). Uploading again makes a second copy on your channel.</p>`, 'Upload a second copy', true))) return false; }
   const unchecked = v.scenes.filter((x) => /\[check\]/i.test(x.vo || '')).length;

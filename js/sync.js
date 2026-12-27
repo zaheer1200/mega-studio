@@ -70,6 +70,7 @@ export async function syncNow() {
     if (!S.settings.oauthClientId && cloud.oauthClientId) S.settings.oauthClientId = cloud.oauthClientId;
     await db.kvSet('tomb', tomb);
   }
+  try { got += await takeCloud(); } catch (e) { if (e.message === 'signin') throw e; /* the cloud files are extras; sync still goes on */ }
   const out = { v: 1, at: Date.now(), from: navigator.userAgent.includes('Mobile') ? 'phone' : 'computer', oauthClientId: S.settings.oauthClientId || '', tomb, records: Object.fromEntries(STORES.map((s) => [s, S[s].map((o) => clean(s, o))])) };
   sent = STORES.reduce((n, s) => n + S[s].length, 0);
   const body = JSON.stringify(out);
@@ -104,3 +105,52 @@ async function firstMerge(rec) {
   const cloudAcc = new Map((rec.accounts || []).map((a) => [accKey(a), a]));
   for (const a of [...S.accounts]) { const m = cloudAcc.get(accKey(a)); if (m && m.id !== a.id) { for (const k of SECRET) if (a[k] != null && m[k] == null) m[k] = a[k]; S.accounts = S.accounts.filter((x) => x !== a); await db.del('accounts', a.id); } }
 }
+
+// ---- Cloud runner and Claude connector ----
+// The cloud runner (GitHub Actions, cloud/runner.mjs) and the Claude connector (cloud/mcp.mjs) use the same
+// hidden app data folder. The runner writes what it uploaded to CLOUD; Claude's ideas and drafts arrive in INBOX.
+const CLOUD = 'mega-studio-cloud.json', INBOX = 'mega-studio-inbox.json';
+async function appFile(name) { const r = await drive(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id)&q=${encodeURIComponent(`name='${name}'`)}`); return (await r.json()).files?.[0] || null; }
+async function readApp(name) { const f = await appFile(name); return f ? { f, data: await (await drive(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).json().catch(() => null) } : { f: null, data: null }; }
+async function takeCloud() {
+  const { save, newVideo, byId, channelOf } = await import('./store.js'); const { uid } = await import('./util.js'); let n = 0;
+  const { data: cloud } = await readApp(CLOUD);
+  if (cloud) {
+    S.settings.cloudLastRun = cloud.lastRun || null;
+    for (const [vid, j] of Object.entries(cloud.jobs || {})) {
+      const v = byId('videos', vid); if (!v?.cloud) continue;
+      if (j.state === 'done' && !v.ytId) {
+        v.ytId = j.ytId; v.ytStatus = j.status; v.stage = j.publishAt ? 'scheduled' : 'published'; v.uploadedAt = j.at; v.cloud = { ...v.cloud, state: 'done', fileId: '', thumbId: '', note: j.notes || '' };
+        await save('videos', v); await save('uploads', { id: uid('u_'), at: j.at || Date.now(), videoId: v.id, ytId: j.ytId, title: v.title, channel: channelOf(v)?.name || '', status: j.status, publishAt: v.publishAt || '', notes: ['from the cloud', j.notes].filter(Boolean).join(', ') }); n++;
+      } else if (['failed', 'cancelled'].includes(j.state) && v.cloud.state !== j.state && (j.at || 0) >= (v.cloud.sentAt || 0)) { v.cloud = { ...v.cloud, state: j.state, error: j.error || '' }; await save('videos', v); n++; }
+    }
+  }
+  const { f, data: inbox } = await readApp(INBOX);
+  if (f && inbox?.items?.length) {
+    const seen = new Set((await db.kvGet('inboxSeen')) || []);
+    for (const it of inbox.items) {
+      if (seen.has(it.id) || !S.channels.some((c) => c.id === it.brandId)) continue; seen.add(it.id);
+      if (it.kind === 'idea') await save('ideas', { id: uid('i_'), channelId: it.brandId, idea: String(it.idea || '').slice(0, 300), format: it.format || 'short', angle: String(it.note || '').slice(0, 1000), source: 'Claude', created: Date.now() });
+      else if (it.kind === 'video') await save('videos', newVideo({ channelId: it.brandId, title: String(it.title || '').slice(0, 100), format: it.format === 'long' ? 'long' : 'short', stage: 'script', description: String(it.description || ''), notes: 'Drafted by Claude. Check every fact before you voice it.', scenes: (it.scenes || []).map((x) => ({ id: uid('s_'), vo: String(x.vo || ''), screen: String(x.screen || ''), visual: x.visual || 'text', country: x.country || '', sfx: 'auto' })) }));
+      n++;
+    }
+    await db.kvSet('inboxSeen', [...seen].slice(-1000));
+    await drive(`https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: 1, items: [] }) });
+  }
+  return n;
+}
+// Put a file in the app data folder with a resumable upload (works for big videos), and return its id.
+export async function cloudPut(blob, name, onProgress = () => {}) {
+  if (!syncReady()) throw new Error('signin');
+  const init = await drive('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable', { method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': blob.type || 'application/octet-stream', 'X-Upload-Content-Length': String(blob.size) }, body: JSON.stringify({ name, parents: ['appDataFolder'] }) });
+  const url = init.headers.get('Location'); const CH = 8 * 1024 * 1024; let off = 0, tries = 0;
+  while (off < blob.size || blob.size === 0) {
+    const end = Math.min(blob.size, off + CH);
+    const r = await fetch(url, { method: 'PUT', headers: { 'Content-Range': blob.size ? `bytes ${off}-${end - 1}/${blob.size}` : 'bytes */0' }, body: blob.slice(off, end) }).catch(() => null);
+    if (r?.status === 308) { const rg = r.headers.get('Range'); off = rg ? +rg.split('-')[1] + 1 : end; tries = 0; onProgress(off / blob.size); continue; }
+    if (r?.ok) { onProgress(1); return (await r.json()).id; }
+    if (tries++ >= 5) throw new Error('The upload to your Drive stopped (' + (r?.status || 'no connection') + ')');
+    await new Promise((z) => setTimeout(z, 1000 * 2 ** tries));
+  }
+}
+export async function cloudDelete(id) { if (id && syncReady()) { try { await drive(`https://www.googleapis.com/drive/v3/files/${id}`, { method: 'DELETE' }); } catch { /* already gone */ } } }
