@@ -62,6 +62,7 @@ export async function buildProject(video, channel, { captions = video.format !==
   const pics = {}; for (const k of ['A', 'B', 'Ao', 'Bo']) { const id = br['char' + k]; if (id) { const { blobGet } = await import('./db.js'); if (await blobGet(id).catch(() => null)) pics[k] = id; } }
   // Long two-friends videos: the friends stand larger at the sides and the on-screen words sit big in the middle.
   const friendsLong = fmt === 'long' && !!(pics.A || pics.B); if (friendsLong) textY = H * 0.4;
+  else if (fmt === 'long' && captions) textY = H * 0.2; // captions sit at the bottom, so on-screen words go near the top
   // With friends on screen, a low desk across the bottom makes it feel like a show set.
   if (pics.A || pics.B) T('Background').clips.push(newClip('shape', p, { start: 0, dur: total, name: 'Desk', shape: { kind: 'roundrect', fill: '#ffffff12', stroke: '', strokeW: 0 }, props: { x: W / 2, y: H * (fmt === 'short' ? 0.66 : 0.97), w: W * 1.1, h: H * (fmt === 'short' ? 0.07 : 0.14), rot: 0 }, anim: { in: { type: 'none', dur: 0 }, out: { type: 'none', dur: 0 } } }));
   let chapter = 0;
